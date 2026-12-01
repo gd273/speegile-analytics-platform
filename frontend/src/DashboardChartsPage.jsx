@@ -28,26 +28,26 @@ function PdfProgressOverlay({ progress }) {
         @keyframes pdf-spin    { to { transform: rotate(360deg); } }
         @keyframes pdf-shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
       `}</style>
-      <div style={{ background: "#1a1d26", border: "1px solid rgba(31,168,201,0.25)", borderRadius: 16, padding: "36px 44px", width: 400, display: "flex", flexDirection: "column", alignItems: "center", gap: 22, boxShadow: "0 24px 60px rgba(0,0,0,0.6)" }}>
+      <div style={{ background: "var(--panel)", border: "1px solid rgba(31,168,201,0.25)", borderRadius: 16, padding: "36px 44px", width: 400, display: "flex", flexDirection: "column", alignItems: "center", gap: 22, boxShadow: "var(--pop-shadow)" }}>
         <div style={{ position: "relative", width: 56, height: 56 }}>
           <div style={{ position: "absolute", inset: 0, borderRadius: "50%", border: "3px solid rgba(31,168,201,0.12)" }} />
           <div style={{ position: "absolute", inset: 0, borderRadius: "50%", border: "3px solid transparent", borderTopColor: "#1FA8C9", animation: "pdf-spin 1s linear infinite" }} />
           <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22 }}>📄</div>
         </div>
         <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: 17, fontWeight: 700, color: "#e2e8f0", marginBottom: 8 }}>Generating PDF</div>
-          <div style={{ fontSize: 12, color: "#64748b" }}>Processing: <span style={{ color: "#1FA8C9", fontWeight: 600 }}>{progress.tabName}</span></div>
+          <div style={{ fontSize: 17, fontWeight: 700, color: "var(--t-hi)", marginBottom: 8 }}>Generating PDF</div>
+          <div style={{ fontSize: 12, color: "var(--t-lo)" }}>Processing: <span style={{ color: "#1FA8C9", fontWeight: 600 }}>{progress.tabName}</span></div>
         </div>
         <div style={{ width: "100%" }}>
-          <div style={{ width: "100%", height: 8, background: "rgba(255,255,255,0.06)", borderRadius: 99, overflow: "hidden" }}>
+          <div style={{ width: "100%", height: 8, background: "var(--soft-bg)", borderRadius: 99, overflow: "hidden" }}>
             <div style={{ width: `${pct}%`, height: "100%", borderRadius: 99, background: "linear-gradient(90deg,#1FA8C9 0%,#A868B7 60%,#1FA8C9 100%)", backgroundSize: "200% 100%", animation: "pdf-shimmer 1.5s linear infinite", transition: "width 0.6s ease" }} />
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8 }}>
-            <span style={{ fontSize: 11, color: "#374151" }}>Page {progress.current} of {progress.total}</span>
+            <span style={{ fontSize: 11, color: "var(--t-faint)" }}>Page {progress.current} of {progress.total}</span>
             <span style={{ fontSize: 11, color: "#1FA8C9", fontWeight: 700 }}>{pct}%</span>
           </div>
         </div>
-        <div style={{ fontSize: 11, color: "#374151", letterSpacing: "0.03em" }}>Please keep this window open</div>
+        <div style={{ fontSize: 11, color: "var(--t-faint)", letterSpacing: "0.03em" }}>Please keep this window open</div>
       </div>
     </div>
   );
@@ -56,13 +56,13 @@ function PdfProgressOverlay({ progress }) {
 // ── Simple markdown renderer ────────────────────────────────
 function MarkdownBlock({ code }) {
   const hasHtml = /<[a-z][\s\S]*?>/i.test(code || "");
-  const containerStyle = { background: "#1e2129", border: "1px solid rgba(255,255,255,0.065)", borderRadius: 10, padding: "16px 20px 8px", boxSizing: "border-box", position: "relative" };
+  const containerStyle = { background: "var(--card)", border: "1px solid var(--line)", borderRadius: 10, padding: "16px 20px 8px", boxSizing: "border-box", position: "relative" };
   const topBar = <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 3, background: "linear-gradient(90deg,#1FA8C9,#454E7C,#A868B7)", opacity: 0.75 }} />;
   if (hasHtml) {
     return (
       <div style={containerStyle}>
         {topBar}
-        <style>{`.md-html-block{font-size:13px;color:#94a3b8;line-height:1.7}.md-html-block p{margin:0 0 8px}.md-html-block b,.md-html-block strong{color:#cbd5e1;font-weight:600}.md-html-block h1{font-size:16px;color:#f1f5f9;font-weight:700;margin:0 0 12px}.md-html-block h2{font-size:14px;color:#e2e8f0;font-weight:700;margin:0 0 10px}.md-html-block h3{font-size:12px;color:#1FA8C9;font-weight:700;margin:12px 0 4px;text-transform:uppercase}.md-html-block center{display:block;text-align:center}.md-html-block a{color:#1FA8C9}`}</style>
+        <style>{`.md-html-block{font-size:13px;color:var(--t-mid);line-height:1.7}.md-html-block p{margin:0 0 8px}.md-html-block b,.md-html-block strong{color:var(--t-hi2);font-weight:600}.md-html-block h1{font-size:16px;color:var(--t-hi);font-weight:700;margin:0 0 12px}.md-html-block h2{font-size:14px;color:var(--t-hi);font-weight:700;margin:0 0 10px}.md-html-block h3{font-size:12px;color:#1FA8C9;font-weight:700;margin:12px 0 4px;text-transform:uppercase}.md-html-block center{display:block;text-align:center}.md-html-block a{color:#1FA8C9}`}</style>
         <div className="md-html-block" dangerouslySetInnerHTML={{ __html: code }} />
       </div>
     );
@@ -73,15 +73,15 @@ function MarkdownBlock({ code }) {
       {topBar}
       {lines.map((line, i) => {
         if (line.startsWith("### ")) return <p key={i} style={{ fontSize: 12, fontWeight: 700, color: "#1FA8C9", margin: "12px 0 4px", letterSpacing: "0.04em", textTransform: "uppercase" }}>{line.slice(4)}</p>;
-        if (line.startsWith("## "))  return <h4 key={i} style={{ fontSize: 14, fontWeight: 700, color: "#e2e8f0", margin: "0 0 10px", lineHeight: 1.4 }}>{line.slice(3)}</h4>;
-        if (line.startsWith("# "))   return <h3 key={i} style={{ fontSize: 16, fontWeight: 700, color: "#f1f5f9", margin: "0 0 12px", lineHeight: 1.3 }}>{line.slice(2)}</h3>;
+        if (line.startsWith("## "))  return <h4 key={i} style={{ fontSize: 14, fontWeight: 700, color: "var(--t-hi)", margin: "0 0 10px", lineHeight: 1.4 }}>{line.slice(3)}</h4>;
+        if (line.startsWith("# "))   return <h3 key={i} style={{ fontSize: 16, fontWeight: 700, color: "var(--t-hi)", margin: "0 0 12px", lineHeight: 1.3 }}>{line.slice(2)}</h3>;
         if (line.trim() === "")      return <div key={i} style={{ height: 10 }} />;
         const parts = line.split(/(\*\*.*?\*\*)/g).map((p, j) =>
           p.startsWith("**") && p.endsWith("**")
-            ? <strong key={j} style={{ color: "#cbd5e1", fontWeight: 600 }}>{p.slice(2, -2)}</strong>
+            ? <strong key={j} style={{ color: "var(--t-hi2)", fontWeight: 600 }}>{p.slice(2, -2)}</strong>
             : p
         );
-        return <p key={i} style={{ fontSize: 13, color: "#94a3b8", lineHeight: 1.7, margin: "0 0 8px" }}>{parts}</p>;
+        return <p key={i} style={{ fontSize: 13, color: "var(--t-mid)", lineHeight: 1.7, margin: "0 0 8px" }}>{parts}</p>;
       })}
     </div>
   );
@@ -239,20 +239,20 @@ function CrossFilterPills({ crossFilters, onClear, onClearAll, crossFilterScopeM
         <span style={{ fontSize: 11, fontWeight: 700, color: "#1FA8C9", letterSpacing: "0.07em", textTransform: "uppercase" }}>Cross-filters active</span>
       </div>
       {entries.map(([col, f]) => (
-        <span key={col} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, background: "rgba(31,168,201,0.15)", color: "#67c5d8", border: "1px solid rgba(31,168,201,0.3)", padding: "3px 10px 3px 12px", borderRadius: 16 }}>
-          <span style={{ color: "#4a8fa8", fontSize: 9, fontWeight: 600 }}>{f.sourceChartTitle || "Chart"}:</span>
-          <span style={{ color: "#e2e8f0", fontWeight: 600 }}>{f.value}</span>
-          <button onClick={() => onClear(col)} style={{ background: "none", border: "none", color: "#4a8fa8", cursor: "pointer", padding: 0, display: "flex", alignItems: "center" }}
+        <span key={col} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, background: "rgba(31,168,201,0.15)", color: "var(--chip-text)", border: "1px solid rgba(31,168,201,0.3)", padding: "3px 10px 3px 12px", borderRadius: 16 }}>
+          <span style={{ color: "var(--chip-sub)", fontSize: 9, fontWeight: 600 }}>{f.sourceChartTitle || "Chart"}:</span>
+          <span style={{ color: "var(--t-hi)", fontWeight: 600 }}>{f.value}</span>
+          <button onClick={() => onClear(col)} style={{ background: "none", border: "none", color: "var(--chip-sub)", cursor: "pointer", padding: 0, display: "flex", alignItems: "center" }}
             onMouseEnter={e => e.currentTarget.style.color = "#1FA8C9"}
-            onMouseLeave={e => e.currentTarget.style.color = "#4a8fa8"}>
+            onMouseLeave={e => e.currentTarget.style.color = "var(--chip-sub)"}>
             <X size={11} />
           </button>
         </span>
       ))}
       {entries.length > 1 && (
-        <button onClick={onClearAll} style={{ fontSize: 10, color: "#4a8fa8", background: "none", border: "none", cursor: "pointer", textDecoration: "underline", padding: 0 }}
+        <button onClick={onClearAll} style={{ fontSize: 10, color: "var(--chip-sub)", background: "none", border: "none", cursor: "pointer", textDecoration: "underline", padding: 0 }}
           onMouseEnter={e => e.currentTarget.style.color = "#1FA8C9"}
-          onMouseLeave={e => e.currentTarget.style.color = "#4a8fa8"}>
+          onMouseLeave={e => e.currentTarget.style.color = "var(--chip-sub)"}>
           Clear all
         </button>
       )}
@@ -286,23 +286,23 @@ function DateRangePicker({ dateFrom, dateTo, onFromChange, onToChange, onClear, 
   };
 
   const inputStyle = (hasVal) => ({
-    background: "#12151f",
-    border: `1px solid ${hasVal ? "#1FA8C9" : "rgba(255,255,255,0.1)"}`,
+    background: "var(--panel)",
+    border: `1px solid ${hasVal ? "#1FA8C9" : "var(--line)"}`,
     borderRadius: 6, padding: "4px 8px",
-    color: hasVal ? "#e2e8f0" : "#64748b",
+    color: hasVal ? "var(--t-hi)" : "var(--t-lo)",
     fontSize: 11, cursor: "pointer", outline: "none", colorScheme: "dark",
   });
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <span style={{ fontSize: 12, color: "#64748b", whiteSpace: "nowrap" }}>📅 Date</span>
+        <span style={{ fontSize: 12, color: "var(--t-lo)", whiteSpace: "nowrap" }}>📅 Date</span>
         <input type="date" value={draftFrom}
           min={dataDateRange?.min || undefined}
           max={draftTo || dataDateRange?.max || undefined}
           onChange={e => setDraftFrom(e.target.value)}
           style={inputStyle(draftFrom)} />
-        <span style={{ color: "#64748b", fontSize: 11 }}>→</span>
+        <span style={{ color: "var(--t-lo)", fontSize: 11 }}>→</span>
         <input type="date" value={draftTo}
           min={draftFrom || dataDateRange?.min || undefined}
           max={dataDateRange?.max || undefined}
@@ -316,10 +316,10 @@ function DateRangePicker({ dateFrom, dateTo, onFromChange, onToChange, onClear, 
               disabled={!draftFrom || !draftTo}
           style={{
             display: "flex", alignItems: "center", gap: 4,
-            background: (draftFrom && draftTo) ? "rgba(31,168,201,0.15)" : "rgba(255,255,255,0.03)",
-            border: `1px solid ${(draftFrom && draftTo) ? "rgba(31,168,201,0.4)" : "rgba(255,255,255,0.08)"}`,
+            background: (draftFrom && draftTo) ? "rgba(31,168,201,0.15)" : "var(--soft-bg)",
+            border: `1px solid ${(draftFrom && draftTo) ? "rgba(31,168,201,0.4)" : "var(--line)"}`,
             borderRadius: 6, padding: "4px 12px",
-            color: (draftFrom && draftTo) ? "#1FA8C9" : "#374151",
+            color: (draftFrom && draftTo) ? "#1FA8C9" : "var(--t-faint)",
             fontSize: 11, fontWeight: 600,
             cursor: (draftFrom && draftTo) ? "pointer" : "not-allowed",
             whiteSpace: "nowrap", transition: "all 0.15s",
@@ -328,13 +328,13 @@ function DateRangePicker({ dateFrom, dateTo, onFromChange, onToChange, onClear, 
         </button>
         {hasDate && (
           <button onClick={handleClear}
-            style={{ background: "rgba(248,113,113,0.1)", border: "1px solid rgba(248,113,113,0.3)", borderRadius: 6, padding: "4px 8px", color: "#f87171", fontSize: 11, cursor: "pointer" }}>
+            style={{ background: "rgba(248,113,113,0.1)", border: "1px solid rgba(248,113,113,0.3)", borderRadius: 6, padding: "4px 8px", color: "var(--danger)", fontSize: 11, cursor: "pointer" }}>
             ✕
           </button>
         )}
       </div>
       {dataDateRange?.min && dataDateRange?.max && (
-        <div style={{ fontSize: 10, color: "#475569", paddingLeft: 24, letterSpacing: "0.02em" }}>
+        <div style={{ fontSize: 10, color: "var(--t-dim)", paddingLeft: 24, letterSpacing: "0.02em" }}>
           {/* Data available hint commented out */}
         </div>
       )}
@@ -359,14 +359,14 @@ function TabGroup({ tabs = [], chartMap, cardProps, isMobile, renderRows, onTabC
       <div>
   <style>{`
     .tabs-scroll-container::-webkit-scrollbar { height: 3px; }
-    .tabs-scroll-container::-webkit-scrollbar-track { background: rgba(255,255,255,0.04); border-radius: 10px; }
+    .tabs-scroll-container::-webkit-scrollbar-track { background: var(--line); border-radius: 10px; }
     .tabs-scroll-container::-webkit-scrollbar-thumb { background: rgba(31,168,201,0.4); border-radius: 10px; transition: background 0.2s; }
     .tabs-scroll-container::-webkit-scrollbar-thumb:hover { background: rgba(31,168,201,0.8); }
-    .tabs-scroll-container { scrollbar-width: thin; scrollbar-color: rgba(31,168,201,0.4) rgba(255,255,255,0.04); }
+    .tabs-scroll-container { scrollbar-width: thin; scrollbar-color: rgba(31,168,201,0.4) var(--line); }
   `}</style>
 
   {/* ── Tab buttons row ── */}
-  <div style={{ display: "flex", alignItems: "center", borderBottom: "1px solid rgba(255,255,255,0.07)", background: "#12151f", minHeight: 42, marginBottom:14 }}>
+  <div style={{ display: "flex", alignItems: "center", borderBottom: "1px solid var(--line)", background: "var(--panel)", minHeight: 42, marginBottom:14 }}>
     {tabs.length > 0 && (
       <div className="tabs-scroll-container"
         onWheel={(e) => { if (e.deltaY !== 0) { e.currentTarget.scrollLeft += e.deltaY; } }}
@@ -374,7 +374,7 @@ function TabGroup({ tabs = [], chartMap, cardProps, isMobile, renderRows, onTabC
         {tabs.map((tab, i) => (
           <button key={tab.id}
             onClick={() => { setActiveIdx(i); if (onTabChange) onTabChange(tab.id); }}
-            style={{ flexShrink: 0, padding: "10px 18px", fontSize: 13, fontWeight: displayIdx === i ? 600 : 400, color: displayIdx === i ? "#1FA8C9" : "#64748b", background: "transparent", border: "none", borderBottom: displayIdx === i ? "2px solid #1FA8C9" : "2px solid transparent", cursor: "pointer", whiteSpace: "nowrap", transition: "color 0.15s, border-color 0.15s" }}>
+            style={{ flexShrink: 0, padding: "10px 18px", fontSize: 13, fontWeight: displayIdx === i ? 600 : 400, color: displayIdx === i ? "#1FA8C9" : "var(--t-lo)", background: "transparent", border: "none", borderBottom: displayIdx === i ? "2px solid #1FA8C9" : "2px solid transparent", cursor: "pointer", whiteSpace: "nowrap", transition: "color 0.15s, border-color 0.15s" }}>
             {tab.name}
           </button>
         ))}
@@ -404,7 +404,7 @@ function TabGroup({ tabs = [], chartMap, cardProps, isMobile, renderRows, onTabC
       )}
 
       {tabs.length > 0 && !hasContent && (
-        <div style={{ padding: "40px 0", textAlign: "center", color: "#374151", fontSize: 13 }}>No charts in this tab</div>
+        <div style={{ padding: "40px 0", textAlign: "center", color: "var(--t-faint)", fontSize: 13 }}>No charts in this tab</div>
       )}
     </div>
   );
@@ -488,24 +488,24 @@ function FilterDropdown({ fd, activeFilters, dateFrom, dateTo, onFilterChange, o
               setDraftTo(dateTo || "");
             }
           }}
-        style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 12px", borderRadius: 8, fontSize: 12, fontWeight: hasSelection ? 700 : 500, border: `1px solid ${hasSelection ? "rgba(31,168,201,0.55)" : open ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.09)"}`, background: hasSelection ? "rgba(31,168,201,0.13)" : open ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.03)", color: hasSelection ? "#1FA8C9" : "#94a3b8", cursor: "pointer", outline: "none", whiteSpace: "nowrap", userSelect: "none", transition: "all .15s" }}>
+        style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 12px", borderRadius: 8, fontSize: 12, fontWeight: hasSelection ? 700 : 500, border: `1px solid ${hasSelection ? "rgba(31,168,201,0.55)" : open ? "var(--line-strong)" : "var(--line)"}`, background: hasSelection ? "rgba(31,168,201,0.13)" : "var(--soft-bg)", color: hasSelection ? "#1FA8C9" : "var(--t-mid)", cursor: "pointer", outline: "none", whiteSpace: "nowrap", userSelect: "none", transition: "all .15s" }}>
         <span>{fd.name}</span>
         {selCount > 0 && <span style={{ fontSize: 9, background: "#1FA8C9", color: "#fff", borderRadius: 8, padding: "1px 6px", fontWeight: 700, lineHeight: 1.5, flexShrink: 0 }}>{selCount}</span>}
         {hasSelection
           ? <X size={11} onClick={handleClearAll} style={{ color: "#1FA8C9", cursor: "pointer", flexShrink: 0 }} />
-          : <ChevronDown size={11} style={{ color: open ? "#94a3b8" : "#475569", transform: open ? "rotate(180deg)" : "rotate(0deg)", transition: "transform .15s", flexShrink: 0 }} />}
+          : <ChevronDown size={11} style={{ color: open ? "var(--t-mid)" : "var(--t-dim)", transform: open ? "rotate(180deg)" : "rotate(0deg)", transition: "transform .15s", flexShrink: 0 }} />}
       </button>
 
       {open && (
-        <div style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, minWidth: 240, maxWidth: 380, background: "#181b24", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 10, boxShadow: "0 16px 48px rgba(0,0,0,0.65)", zIndex: 500, overflow: "hidden" }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "9px 14px 8px", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+        <div style={{ position: "absolute", top: "calc(100% + 6px)", left: 0, minWidth: 240, maxWidth: 380, background: "var(--panel-2)", border: "1px solid var(--line)", borderRadius: 10, boxShadow: "var(--pop-shadow)", zIndex: 500, overflow: "hidden" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "9px 14px 8px", borderBottom: "1px solid var(--line)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-              <span style={{ fontSize: 11, fontWeight: 700, color: "#cbd5e1", textTransform: "uppercase", letterSpacing: "0.07em" }}>{fd.name}</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: "var(--t-hi2)", textTransform: "uppercase", letterSpacing: "0.07em" }}>{fd.name}</span>
               {selCount > 0 && <span style={{ fontSize: 10, color: "#1FA8C9", fontWeight: 600 }}>{selCount} selected</span>}
             </div>
             <div style={{ display: "flex", gap: 10 }}>
-              {fd.type === "select" && <button onClick={isAllSelected ? handleClearAll : handleSelectAll} style={{ fontSize: 10, color: "#64748b", background: "none", border: "none", cursor: "pointer", padding: 0 }} onMouseEnter={e => e.currentTarget.style.color = "#1FA8C9"} onMouseLeave={e => e.currentTarget.style.color = "#64748b"}>{isAllSelected ? "Deselect all" : "Select all"}</button>}
-              {hasSelection && <button onClick={handleClearAll} style={{ fontSize: 10, color: "#64748b", background: "none", border: "none", cursor: "pointer", padding: 0 }} onMouseEnter={e => e.currentTarget.style.color = "#f87171"} onMouseLeave={e => e.currentTarget.style.color = "#64748b"}>Clear</button>}
+              {fd.type === "select" && <button onClick={isAllSelected ? handleClearAll : handleSelectAll} style={{ fontSize: 10, color: "var(--t-lo)", background: "none", border: "none", cursor: "pointer", padding: 0 }} onMouseEnter={e => e.currentTarget.style.color = "#1FA8C9"} onMouseLeave={e => e.currentTarget.style.color = "var(--t-lo)"}>{isAllSelected ? "Deselect all" : "Select all"}</button>}
+              {hasSelection && <button onClick={handleClearAll} style={{ fontSize: 10, color: "var(--t-lo)", background: "none", border: "none", cursor: "pointer", padding: 0 }} onMouseEnter={e => e.currentTarget.style.color = "var(--danger)"} onMouseLeave={e => e.currentTarget.style.color = "var(--t-lo)"}>Clear</button>}
             </div>
           </div>
 
@@ -513,8 +513,8 @@ function FilterDropdown({ fd, activeFilters, dateFrom, dateTo, onFilterChange, o
             <div style={{ padding: "12px 14px", display: "flex", flexDirection: "column", gap: 10 }}>
               {[["From", dateFrom, onDateFromChange], ["To", dateTo, onDateToChange]].map(([label, val, setter]) => (
                 <div key={label}>
-                  <p style={{ fontSize: 10, color: "#475569", marginBottom: 5, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em" }}>{label}</p>
-                  <input type="date" value={val} onChange={e => setter?.(e.target.value)} style={{ background: "#0d1117", border: "1px solid #2d3748", borderRadius: 6, padding: "6px 10px", fontSize: 11, color: "#94a3b8", width: "100%", outline: "none", cursor: "pointer" }} />
+                  <p style={{ fontSize: 10, color: "var(--t-dim)", marginBottom: 5, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em" }}>{label}</p>
+                  <input type="date" value={val} onChange={e => setter?.(e.target.value)} style={{ background: "var(--field-bg)", border: "1px solid var(--line-strong)", borderRadius: 6, padding: "6px 10px", fontSize: 11, color: "var(--t-mid)", width: "100%", outline: "none", cursor: "pointer" }} />
                 </div>
               ))}
             </div>
@@ -529,32 +529,32 @@ function FilterDropdown({ fd, activeFilters, dateFrom, dateTo, onFilterChange, o
                     return (
                       <button key={k}
                         onClick={() => { setDraftFrom(range.from); setDraftTo(range.to); }}
-                        style={{ padding: "4px 10px", borderRadius: 16, fontSize: 11, fontWeight: 600, cursor: "pointer", outline: "none", border: `1px solid ${active ? "#1FA8C9" : "rgba(31,168,201,0.2)"}`, background: active ? "#1FA8C9" : "rgba(31,168,201,0.07)", color: active ? "#fff" : "#5ba8b9" }}>
+                        style={{ padding: "4px 10px", borderRadius: 16, fontSize: 11, fontWeight: 600, cursor: "pointer", outline: "none", border: `1px solid ${active ? "#1FA8C9" : "rgba(31,168,201,0.2)"}`, background: active ? "#1FA8C9" : "rgba(31,168,201,0.07)", color: active ? "#fff" : "var(--pill-text)" }}>
                         {DATE_PRESETS[k].label}
                       </button>
                     );
                   })}
-                  <span style={{ padding: "4px 10px", fontSize: 11, color: "#64748b", alignSelf: "center" }}>or pick dates:</span>
+                  <span style={{ padding: "4px 10px", fontSize: 11, color: "var(--t-lo)", alignSelf: "center" }}>or pick dates:</span>
                 </div>
               )}
               <div>
-                <p style={{ fontSize: 10, color: "#475569", marginBottom: 5, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em" }}>From</p>
+                <p style={{ fontSize: 10, color: "var(--t-dim)", marginBottom: 5, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em" }}>From</p>
                 <input
                   type="date"
                   onClick={(e) => e.currentTarget.showPicker?.()}
                   value={draftFrom}
                   onChange={e => setDraftFrom(e.target.value)}
-                  style={{ background: "#0d1117", border: "1px solid #2d3748", borderRadius: 6, padding: "6px 10px", fontSize: 11, color: "#94a3b8", width: "100%", outline: "none", cursor: "pointer" }}
+                  style={{ background: "var(--field-bg)", border: "1px solid var(--line-strong)", borderRadius: 6, padding: "6px 10px", fontSize: 11, color: "var(--t-mid)", width: "100%", outline: "none", cursor: "pointer" }}
                 />
               </div>
               <div>
-                <p style={{ fontSize: 10, color: "#475569", marginBottom: 5, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em" }}>To</p>
+                <p style={{ fontSize: 10, color: "var(--t-dim)", marginBottom: 5, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em" }}>To</p>
                 <input
                   type="date"
                   onClick={(e) => e.currentTarget.showPicker?.()}
                   value={draftTo}
                   onChange={e => setDraftTo(e.target.value)}
-                  style={{ background: "#0d1117", border: "1px solid #2d3748", borderRadius: 6, padding: "6px 10px", fontSize: 11, color: "#94a3b8", width: "100%", outline: "none", cursor: "pointer" }}
+                  style={{ background: "var(--field-bg)", border: "1px solid var(--line-strong)", borderRadius: 6, padding: "6px 10px", fontSize: 11, color: "var(--t-mid)", width: "100%", outline: "none", cursor: "pointer" }}
                 />
               </div>
               <button
@@ -573,9 +573,9 @@ function FilterDropdown({ fd, activeFilters, dateFrom, dateTo, onFilterChange, o
                   fontSize: 12,
                   fontWeight: 600,
                   cursor: (draftFrom && draftTo) ? "pointer" : "not-allowed",
-                  border: `1px solid ${(draftFrom && draftTo) ? "rgba(31,168,201,0.5)" : "rgba(255,255,255,0.08)"}`,
-                  background: (draftFrom && draftTo) ? "rgba(31,168,201,0.15)" : "rgba(255,255,255,0.03)",
-                  color: (draftFrom && draftTo) ? "#1FA8C9" : "#374151",
+                  border: `1px solid ${(draftFrom && draftTo) ? "rgba(31,168,201,0.5)" : "var(--line)"}`,
+                  background: (draftFrom && draftTo) ? "rgba(31,168,201,0.15)" : "var(--soft-bg)",
+                  color: (draftFrom && draftTo) ? "#1FA8C9" : "var(--t-faint)",
                   width: "100%",
                   transition: "all 0.15s",
                 }}>
@@ -587,12 +587,12 @@ function FilterDropdown({ fd, activeFilters, dateFrom, dateTo, onFilterChange, o
           {fd.type === "select" && (
             <>
               {fd.values.length > 8 && (
-                <div style={{ padding: "8px 12px 6px", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
-                  <input autoFocus placeholder={`Search ${fd.name.toLowerCase()}…`} value={search} onChange={e => setSearch(e.target.value)} style={{ width: "100%", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.09)", borderRadius: 6, padding: "5px 10px", fontSize: 11, color: "#e2e8f0", outline: "none" }} />
+                <div style={{ padding: "8px 12px 6px", borderBottom: "1px solid var(--line)" }}>
+                  <input autoFocus placeholder={`Search ${fd.name.toLowerCase()}…`} value={search} onChange={e => setSearch(e.target.value)} style={{ width: "100%", background: "var(--soft-bg)", border: "1px solid var(--line)", borderRadius: 6, padding: "5px 10px", fontSize: 11, color: "var(--t-hi)", outline: "none" }} />
                 </div>
               )}
               {selCount > 0 && !search && (
-                <div style={{ padding: "8px 12px 6px", borderBottom: "1px solid rgba(255,255,255,0.05)", display: "flex", flexWrap: "wrap", gap: 4 }}>
+                <div style={{ padding: "8px 12px 6px", borderBottom: "1px solid var(--line)", display: "flex", flexWrap: "wrap", gap: 4 }}>
                   {selectedVals.map(v => (
                     <span key={v} style={{ display: "flex", alignItems: "center", gap: 3, padding: "3px 8px", borderRadius: 14, fontSize: 10, fontWeight: 700, background: "rgba(31,168,201,0.2)", color: "#1FA8C9", border: "1px solid rgba(31,168,201,0.4)" }}>
                       {v}<X size={9} style={{ cursor: "pointer", opacity: 0.7 }} onClick={() => handleToggle(v)} />
@@ -600,18 +600,18 @@ function FilterDropdown({ fd, activeFilters, dateFrom, dateTo, onFilterChange, o
                   ))}
                 </div>
               )}
-              <div style={{ padding: "8px 12px 10px", maxHeight: 200, overflowY: "auto", scrollbarWidth: "thin", scrollbarColor: "#2d3748 transparent", display: "flex", flexWrap: "wrap", gap: 5 }}>
-                {displayed.length === 0 && <span style={{ fontSize: 11, color: "#374151", padding: "4px 2px" }}>No results</span>}
+              <div style={{ padding: "8px 12px 10px", maxHeight: 200, overflowY: "auto", scrollbarWidth: "thin", scrollbarColor: "var(--line-strong) transparent", display: "flex", flexWrap: "wrap", gap: 5 }}>
+                {displayed.length === 0 && <span style={{ fontSize: 11, color: "var(--t-faint)", padding: "4px 2px" }}>No results</span>}
                 {displayed.map(val => {
                   const active = selectedVals.includes(val);
                   return (
-                    <button key={val} onClick={() => handleToggle(val)} style={{ display: "flex", alignItems: "center", gap: 4, padding: "4px 10px", borderRadius: 16, fontSize: 11, fontWeight: 600, cursor: "pointer", border: `1px solid ${active ? "#1FA8C9" : "rgba(31,168,201,0.2)"}`, background: active ? "#1FA8C9" : "rgba(31,168,201,0.07)", color: active ? "#fff" : "#5ba8b9", outline: "none", transition: "all .12s ease" }}>
+                    <button key={val} onClick={() => handleToggle(val)} style={{ display: "flex", alignItems: "center", gap: 4, padding: "4px 10px", borderRadius: 16, fontSize: 11, fontWeight: 600, cursor: "pointer", border: `1px solid ${active ? "#1FA8C9" : "rgba(31,168,201,0.2)"}`, background: active ? "#1FA8C9" : "rgba(31,168,201,0.07)", color: active ? "#fff" : "var(--pill-text)", outline: "none", transition: "all .12s ease" }}>
                       {active && <Check size={9} />}{val}
                     </button>
                   );
                 })}
               </div>
-              <div style={{ padding: "5px 14px 8px", fontSize: 10, color: "#374151", borderTop: "1px solid rgba(255,255,255,0.04)", display: "flex", justifyContent: "space-between" }}>
+              <div style={{ padding: "5px 14px 8px", fontSize: 10, color: "var(--t-faint)", borderTop: "1px solid var(--line)", display: "flex", justifyContent: "space-between" }}>
                 <span>{fd.values.length} option{fd.values.length !== 1 ? "s" : ""}{search ? ` · ${displayed.length} matching` : ""}</span>
                 {selCount > 0 && <span style={{ color: "#1FA8C9", fontWeight: 600 }}>{selCount} selected</span>}
               </div>
@@ -629,21 +629,21 @@ function FilterPanel({ filterDefs, activeFilters, dateFrom, dateTo, onFilterChan
   const activeCount = Object.values(activeFilters).reduce((acc, v) => acc + (Array.isArray(v) ? v.length : (v ? 1 : 0)), 0) + (dateFrom ? 1 : 0);
   const hasActive   = activeCount > 0;
   return (
-    <div style={{ background: "#12151f", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 10, marginBottom: 14, padding: "10px 14px" }}>
+    <div style={{ background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 10, marginBottom: 14, padding: "10px 14px" }}>
       <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 7, flexShrink: 0 }}>
-          <SlidersHorizontal size={13} style={{ color: "#475569" }} />
-          <span style={{ fontSize: 11, fontWeight: 700, color: "#475569", letterSpacing: "0.09em", textTransform: "uppercase" }}>Filters</span>
+          <SlidersHorizontal size={13} style={{ color: "var(--t-dim)" }} />
+          <span style={{ fontSize: 11, fontWeight: 700, color: "var(--t-dim)", letterSpacing: "0.09em", textTransform: "uppercase" }}>Filters</span>
           {hasActive && <span style={{ fontSize: 9, background: "#1FA8C9", color: "#fff", borderRadius: 8, padding: "1px 6px", fontWeight: 700 }}>{activeCount}</span>}
         </div>
-        <div style={{ width: 1, height: 18, background: "rgba(255,255,255,0.08)", flexShrink: 0 }} />
+        <div style={{ width: 1, height: 18, background: "var(--line)", flexShrink: 0 }} />
         {filterDefs.map(fd => (
           <FilterDropdown key={fd.id} fd={fd} activeFilters={activeFilters} dateFrom={dateFrom} dateTo={dateTo} onFilterChange={onFilterChange} onDateFromChange={onDateFromChange} onDateToChange={onDateToChange} />
         ))}
         {hasActive && (
           <>
-            <div style={{ width: 1, height: 18, background: "rgba(255,255,255,0.08)", flexShrink: 0 }} />
-            <button onClick={onReset} style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 11px", borderRadius: 7, fontSize: 11, fontWeight: 600, border: "1px solid rgba(239,68,68,0.28)", color: "#f87171", background: "rgba(239,68,68,0.06)", cursor: "pointer", flexShrink: 0, outline: "none", transition: "all .15s" }} onMouseEnter={e => { e.currentTarget.style.background = "rgba(239,68,68,0.12)"; e.currentTarget.style.borderColor = "rgba(239,68,68,0.5)"; }} onMouseLeave={e => { e.currentTarget.style.background = "rgba(239,68,68,0.06)"; e.currentTarget.style.borderColor = "rgba(239,68,68,0.28)"; }}>
+            <div style={{ width: 1, height: 18, background: "var(--line)", flexShrink: 0 }} />
+            <button onClick={onReset} style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 11px", borderRadius: 7, fontSize: 11, fontWeight: 600, border: "1px solid rgba(239,68,68,0.28)", color: "var(--danger)", background: "rgba(239,68,68,0.06)", cursor: "pointer", flexShrink: 0, outline: "none", transition: "all .15s" }} onMouseEnter={e => { e.currentTarget.style.background = "rgba(239,68,68,0.12)"; e.currentTarget.style.borderColor = "rgba(239,68,68,0.5)"; }} onMouseLeave={e => { e.currentTarget.style.background = "rgba(239,68,68,0.06)"; e.currentTarget.style.borderColor = "rgba(239,68,68,0.28)"; }}>
               <RotateCcw size={10} /> Reset
             </button>
           </>
@@ -664,17 +664,17 @@ function ActivePills({ activeFilters, dateFrom, dateTo, onRemove, onRemoveDate }
   if (!pills.length && !dateFrom) return null;
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 14, alignItems: "center" }}>
-      <span style={{ fontSize: 9, color: "#374151", fontWeight: 700, letterSpacing: "0.09em", textTransform: "uppercase" }}>Active:</span>
+      <span style={{ fontSize: 9, color: "var(--t-faint)", fontWeight: 700, letterSpacing: "0.09em", textTransform: "uppercase" }}>Active:</span>
       {pills.map(({ col, val }) => (
-        <span key={`${col}:${val}`} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, background: "rgba(31,168,201,0.12)", color: "#67c5d8", border: "1px solid rgba(31,168,201,0.22)", padding: "3px 8px 3px 10px", borderRadius: 16 }}>
-          <span style={{ color: "#4a5568", fontSize: 9 }}>{col}:</span>&nbsp;{val}
-          <button onClick={() => onRemove(col, val)} style={{ background: "none", border: "none", color: "#64748b", cursor: "pointer", padding: 0, display: "flex", alignItems: "center" }}><X size={10} /></button>
+        <span key={`${col}:${val}`} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, background: "rgba(31,168,201,0.12)", color: "var(--chip-text)", border: "1px solid rgba(31,168,201,0.22)", padding: "3px 8px 3px 10px", borderRadius: 16 }}>
+          <span style={{ color: "var(--t-lo)", fontSize: 9 }}>{col}:</span>&nbsp;{val}
+          <button onClick={() => onRemove(col, val)} style={{ background: "none", border: "none", color: "var(--t-lo)", cursor: "pointer", padding: 0, display: "flex", alignItems: "center" }}><X size={10} /></button>
         </span>
       ))}
       {dateFrom && dateTo && (
         <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, background: "rgba(139,92,246,0.12)", color: "#a78bfa", border: "1px solid rgba(139,92,246,0.22)", padding: "3px 8px 3px 10px", borderRadius: 16 }}>
           {dateFrom} → {dateTo}
-          <button onClick={onRemoveDate} style={{ background: "none", border: "none", color: "#64748b", cursor: "pointer", padding: 0, display: "flex", alignItems: "center" }}><X size={10} /></button>
+          <button onClick={onRemoveDate} style={{ background: "none", border: "none", color: "var(--t-lo)", cursor: "pointer", padding: 0, display: "flex", alignItems: "center" }}><X size={10} /></button>
         </span>
       )}
     </div>
@@ -890,11 +890,12 @@ const [crossFiltersEnabled, setCrossFiltersEnabled] = useState(false);
       });
 
       // ── Screenshot ─────────────────────────────────────────────────────
+      const isDarkTheme = document.documentElement.dataset.theme === "dark";
       const capture = () => html2canvas(dashboardContentRef.current, {
         scale:           3,
         useCORS:         true,
         allowTaint:      true,
-        backgroundColor: "#0d1117",
+        backgroundColor: isDarkTheme ? "#0d1117" : "#F4F7FB",
         logging:         false,
         imageTimeout:    0,
         onclone: (doc) => {
@@ -905,11 +906,11 @@ const [crossFiltersEnabled, setCrossFiltersEnabled] = useState(false);
             const span = doc.createElement("span");
             span.style.cssText = `
               display: inline-block;
-              background: #12151f;
-              border: 1px solid ${val ? "#1FA8C9" : "rgba(255,255,255,0.1)"};
+              background: ${isDarkTheme ? "#12151f" : "#FFFFFF"};
+              border: 1px solid ${val ? "#1FA8C9" : (isDarkTheme ? "rgba(255,255,255,0.1)" : "#CBD5E1")};
               border-radius: 6px;
               padding: 4px 10px;
-              color: ${val ? "#e2e8f0" : "#64748b"};
+              color: ${val ? (isDarkTheme ? "#e2e8f0" : "#0F172A") : "#64748b"};
               font-size: 11px;
               font-family: inherit;
               min-width: 90px;
@@ -1196,12 +1197,12 @@ const [crossFiltersEnabled, setCrossFiltersEnabled] = useState(false);
   if (loading) return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: "64px 0" }}>
       <Loader2 size={20} style={{ color: "#1FA8C9", animation: "spin .9s linear infinite" }} />
-      <span style={{ marginLeft: 10, color: "#64748b", fontSize: 14 }}>Loading dashboard…</span>
+      <span style={{ marginLeft: 10, color: "var(--t-lo)", fontSize: 14 }}>Loading dashboard…</span>
       <style>{`@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}`}</style>
     </div>
   );
-  if (error)          return <div style={{ textAlign: "center", padding: "64px 0", color: "#f87171",  fontSize: 13 }}>⚠ {error}</div>;
-  if (!charts.length) return <div style={{ textAlign: "center", padding: "64px 0", color: "#374151", fontSize: 13 }}>No charts found.</div>;
+  if (error)          return <div style={{ textAlign: "center", padding: "64px 0", color: "var(--danger)",  fontSize: 13 }}>⚠ {error}</div>;
+  if (!charts.length) return <div style={{ textAlign: "center", padding: "64px 0", color: "var(--t-faint)", fontSize: 13 }}>No charts found.</div>;
 
   const chartMap = Object.fromEntries(charts.map(c => [c.slice_id, c]));
 
@@ -1280,7 +1281,7 @@ const applicableCrossFilters = Object.fromEntries(
             );
             if (item.type === "header") return (
               <div key={cIdx} style={{ gridColumn: "span 12", padding: "4px 0" }}>
-                <h2 style={{ fontSize: 16, fontWeight: 600, color: "#cbd5e1", margin: 0 }}>{item.text}</h2>
+                <h2 style={{ fontSize: 16, fontWeight: 600, color: "var(--t-hi2)", margin: 0 }}>{item.text}</h2>
               </div>
             );
             const chart = chartMap[item.chartId];
@@ -1338,7 +1339,7 @@ const applicableCrossFilters = Object.fromEntries(
 
 
   return (
-    <div style={{ background: "#0d1117", minHeight: "100vh", padding: isMobile ? "10px" : "16px", position: "relative" }}>
+    <div style={{ background: "var(--dash-bg)", minHeight: "100vh", padding: isMobile ? "10px" : "16px", position: "relative" }}>
     <PdfProgressOverlay progress={pdfProgress} />
         {/* <CrossFilterPills crossFilters={crossFilters} onClear={clearCrossFilter} onClearAll={clearAllCrossFilters} /> */}
 
@@ -1383,8 +1384,8 @@ const applicableCrossFilters = Object.fromEntries(
     {/*
     {hasTimeFilter && sections && !sections.some(s => s.type === "tabs") && (
       <div style={{
-        background: "#12151f",
-        border: "1px solid rgba(255,255,255,0.07)",
+        background: "var(--panel)",
+        border: "1px solid var(--line)",
         borderRadius: 10,
         marginBottom: 14,
         padding: "10px 14px",
