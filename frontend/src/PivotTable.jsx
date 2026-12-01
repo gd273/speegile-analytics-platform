@@ -70,8 +70,8 @@ function useDebouncedValue(value, delay) {
 
 // ── Row hover / striping via CSS (no React state → no re-render on hover) ─
 const TABLE_CSS = `
-  .spg-tbl tbody tr.spg-row:nth-child(odd)  { background: #0d1117; }
-  .spg-tbl tbody tr.spg-row:nth-child(even) { background: #111820; }
+  .spg-tbl tbody tr.spg-row:nth-child(odd)  { background: var(--pv-row-a); }
+  .spg-tbl tbody tr.spg-row:nth-child(even) { background: var(--pv-row-b); }
   .spg-tbl tbody tr.spg-row:not(.spg-summary):hover > td { background-color: rgba(31,168,201,0.08); }
   .spg-tbl tbody tr.spg-click { cursor: pointer; }
   .spg-pager-btn:disabled { opacity: .35; cursor: default; }
@@ -231,20 +231,20 @@ function SearchBar({ value, onChange, placeholder = "Search..." }) {
         placeholder={placeholder}
         style={{
           width: "100%", boxSizing: "border-box",
-          background: "#12151f",
-          border: "1px solid rgba(255,255,255,0.09)",
+          background: "var(--panel)",
+          border: "1px solid var(--line)",
           borderRadius: 6,
           padding: "5px 28px 5px 28px",
-          color: "#c9d1d9", fontSize: 11, outline: "none",
+          color: "var(--pv-text)", fontSize: 11, outline: "none",
           transition: "border-color .15s",
         }}
         onFocus={e => { e.currentTarget.style.borderColor = "rgba(31,168,201,0.45)"; }}
-        onBlur={e =>  { e.currentTarget.style.borderColor = "rgba(255,255,255,0.09)"; }}
+        onBlur={e =>  { e.currentTarget.style.borderColor = "var(--line)"; }}
       />
       {value && (
         <span onClick={() => onChange("")} style={{
           position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)",
-          fontSize: 10, color: "#4a5568", cursor: "pointer", userSelect: "none",
+          fontSize: 10, color: "var(--pv-faint)", cursor: "pointer", userSelect: "none",
         }}>✕</span>
       )}
     </div>
@@ -310,10 +310,13 @@ function evalConditionalColor(cellValue, matching) {
 }
 
 function contrastColor(hex) {
-  if (!hex) return "#c9d1d9";
+  if (!hex) return "var(--pv-text)";
   if (hex.startsWith("rgba") || hex.startsWith("rgb")) {
-    const m = hex.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-    if (!m) return "#ffffff";
+    const m = hex.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/);
+    if (!m) return "var(--pv-text-strong)";
+    // Translucent tints (cell bars) sit on the theme background, so use the
+    // theme's strong text colour (near-black in light, near-white in dark).
+    if (m[4] !== undefined && Number(m[4]) < 0.85) return "var(--pv-text-strong)";
     const lum2 = (0.299 * m[1] + 0.587 * m[2] + 0.114 * m[3]) / 255;
     return lum2 > 0.55 ? "#000000" : "#ffffff";
   }
@@ -535,17 +538,17 @@ function Pager({ total, page, pageSize, setPage, loading, isEstimate }) {
 
   const btn = {
     padding: "2px 8px", borderRadius: 6, fontSize: 11,
-    border: "1px solid rgba(255,255,255,0.1)", background: "transparent",
-    color: "#94a3b8", cursor: "pointer",
+    border: "1px solid var(--pv-line-strong)", background: "transparent",
+    color: "var(--t-mid)", cursor: "pointer",
   };
 
   return (
     <div style={{
       display: "flex", alignItems: "center", justifyContent: "space-between",
-      borderTop: "1px solid rgba(255,255,255,0.07)", background: "#12151f",
+      borderTop: "1px solid var(--pv-line-strong)", background: "var(--panel)",
       padding: "5px 10px", gap: 8, minHeight: 34, flexShrink: 0, flexWrap: "wrap",
     }}>
-      <span style={{ fontSize: 11, color: "#64748b", whiteSpace: "nowrap" }}>
+      <span style={{ fontSize: 11, color: "var(--t-lo)", whiteSpace: "nowrap" }}>
         {totalPages > 1
           ? <>{start.toLocaleString()}–{end.toLocaleString()} of {isEstimate ? "≥ " : ""}{total.toLocaleString()} rows</>
           : <>{total.toLocaleString()} rows</>}
@@ -556,7 +559,7 @@ function Pager({ total, page, pageSize, setPage, loading, isEstimate }) {
         <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
           <button className="spg-pager-btn" style={btn} disabled={page === 0} onClick={() => go(0)} title="First page">«</button>
           <button className="spg-pager-btn" style={btn} disabled={page === 0} onClick={() => go(page - 1)} title="Previous page">‹</button>
-          <span style={{ fontSize: 11, color: "#64748b", whiteSpace: "nowrap" }}>
+          <span style={{ fontSize: 11, color: "var(--t-lo)", whiteSpace: "nowrap" }}>
             Page{" "}
             <input
               value={jump !== "" ? jump : String(page + 1)}
@@ -565,8 +568,8 @@ function Pager({ total, page, pageSize, setPage, loading, isEstimate }) {
               onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }}
               style={{
                 width: 42, textAlign: "center", fontSize: 11, padding: "2px 4px",
-                background: "#0d1117", color: "#c9d1d9", borderRadius: 4,
-                border: "1px solid rgba(255,255,255,0.12)", outline: "none",
+                background: "var(--field-bg)", color: "var(--pv-text)", borderRadius: 4,
+                border: "1px solid var(--pv-line-strong)", outline: "none",
               }}
             />{" "}
             of {totalPages.toLocaleString()}
@@ -586,49 +589,49 @@ const S = {
   table:     { borderCollapse: "collapse", width: "100%", minWidth: 400 },
 
   thLabel:   { padding: "3px 8px", textAlign: "left", fontWeight: 400, fontSize: 10,
-               whiteSpace: "nowrap", borderBottom: "1px solid rgba(255,255,255,0.06)",
-               borderRight: "1px solid rgba(255,255,255,0.04)", background: "#0d1117",
-               color: "#4a5568", fontStyle: "italic" },
+               whiteSpace: "nowrap", borderBottom: "1px solid var(--pv-line)",
+               borderRight: "1px solid var(--pv-line)", background: "var(--pv-row-a)",
+               color: "var(--pv-faint)", fontStyle: "italic" },
   thLabelDim:{ padding: "3px 8px", textAlign: "left", fontWeight: 400, fontSize: 10,
-               whiteSpace: "nowrap", borderBottom: "1px solid rgba(255,255,255,0.06)",
-               borderRight: "1px solid rgba(255,255,255,0.06)", background: "#0d1117",
-               color: "#4a5568", fontStyle: "italic" },
+               whiteSpace: "nowrap", borderBottom: "1px solid var(--pv-line)",
+               borderRight: "1px solid var(--pv-line)", background: "var(--pv-row-a)",
+               color: "var(--pv-faint)", fontStyle: "italic" },
 
   thBase:    { padding: "5px 10px", textAlign: "left", fontWeight: 600, fontSize: 11,
-               whiteSpace: "nowrap", borderBottom: "1px solid rgba(255,255,255,0.10)",
-               borderRight: "1px solid rgba(255,255,255,0.06)", background: "#161b22",
-               color: "#8b9dc3", position: "sticky", top: 0, zIndex: 2 },
+               whiteSpace: "nowrap", borderBottom: "1px solid var(--pv-line-strong)",
+               borderRight: "1px solid var(--pv-line)", background: "var(--pv-head)",
+               color: "var(--pv-head-text)", position: "sticky", top: 0, zIndex: 2 },
   thGroup:   { padding: "5px 10px", textAlign: "center", fontWeight: 700, fontSize: 12,
-               whiteSpace: "nowrap", borderBottom: "1px solid rgba(255,255,255,0.10)",
-               borderRight: "2px solid rgba(31,168,201,0.25)", background: "#0d1a26",
+               whiteSpace: "nowrap", borderBottom: "1px solid var(--pv-line-strong)",
+               borderRight: "2px solid rgba(31,168,201,0.25)", background: "var(--pv-group-bg)",
                color: "#1FA8C9", position: "sticky", top: 0, zIndex: 2 },
   thSub:     { padding: "4px 8px", textAlign: "center", fontWeight: 600, fontSize: 11,
-               whiteSpace: "nowrap", borderBottom: "1px solid rgba(255,255,255,0.10)",
-               borderRight: "1px solid rgba(255,255,255,0.06)", background: "#12171f",
-               color: "#5a9fbf", position: "sticky", zIndex: 2 },
+               whiteSpace: "nowrap", borderBottom: "1px solid var(--pv-line-strong)",
+               borderRight: "1px solid var(--pv-line)", background: "var(--pv-sub-bg)",
+               color: "var(--pv-sub-text)", position: "sticky", zIndex: 2 },
   thDim:     { padding: "4px 8px", textAlign: "left", fontWeight: 600, fontSize: 11,
-               color: "#6b7fa8", background: "#161b22",
-               borderBottom: "1px solid rgba(255,255,255,0.08)",
-               borderRight: "1px solid rgba(255,255,255,0.06)",
+               color: "var(--pv-dim-text)", background: "var(--pv-head)",
+               borderBottom: "1px solid var(--pv-line)",
+               borderRight: "1px solid var(--pv-line)",
                position: "sticky", top: 0, zIndex: 3 },
-  td:        { padding: "4px 10px", borderBottom: "1px solid rgba(255,255,255,0.05)",
-               borderRight: "1px solid rgba(255,255,255,0.04)", color: "#c9d1d9",
+  td:        { padding: "4px 10px", borderBottom: "1px solid var(--pv-line)",
+               borderRight: "1px solid var(--pv-line)", color: "var(--pv-text)",
                whiteSpace: "nowrap" },
-  tdNum:     { padding: "4px 10px", textAlign: "right",
-               borderBottom: "1px solid rgba(255,255,255,0.05)",
-               borderRight: "1px solid rgba(255,255,255,0.04)",
+  tdNum:     { padding: "4px 10px", textAlign: "right", color: "var(--pv-text)",
+               borderBottom: "1px solid var(--pv-line)",
+               borderRight: "1px solid var(--pv-line)",
                fontVariantNumeric: "tabular-nums" },
   tdEmpty:   { padding: "4px 10px", textAlign: "right",
-               borderBottom: "1px solid rgba(255,255,255,0.05)",
-               borderRight: "1px solid rgba(255,255,255,0.04)" },
+               borderBottom: "1px solid var(--pv-line)",
+               borderRight: "1px solid var(--pv-line)" },
   // background removed — rows are striped by TABLE_CSS so hover can show through
-  tdRowDim:  { padding: "4px 10px", borderBottom: "1px solid rgba(255,255,255,0.05)",
-               borderRight: "1px solid rgba(255,255,255,0.08)", color: "#e6edf3",
+  tdRowDim:  { padding: "4px 10px", borderBottom: "1px solid var(--pv-line)",
+               borderRight: "1px solid var(--pv-line)", color: "var(--pv-text-strong)",
                fontWeight: 500, whiteSpace: "nowrap" },
   toolbar:   { display: "flex", alignItems: "center", gap: 8,
-               padding: "6px 8px", borderBottom: "1px solid rgba(255,255,255,0.05)",
-               background: "#0d1117", flexShrink: 0 },
-  message:   { color: "#8b8fa8", padding: 16, fontSize: 12, textAlign: "center" },
+               padding: "6px 8px", borderBottom: "1px solid var(--pv-line)",
+               background: "var(--pv-row-a)", flexShrink: 0 },
+  message:   { color: "var(--pv-msg)", padding: 16, fontSize: 12, textAlign: "center" },
 };
 
 // ── PIVOT TABLE (client-side; pivot needs the full aggregated result) ──
@@ -702,7 +705,7 @@ function ProperPivotTable({ pivot, height, conditionalFormatting, showCellBars, 
       <div style={S.toolbar}>
         <SearchBar value={searchInput} onChange={setSearchInput} placeholder="Search rows..." />
         {search && (
-          <span style={{ fontSize: 10, color: "#4a5568", whiteSpace: "nowrap" }}>
+          <span style={{ fontSize: 10, color: "var(--pv-faint)", whiteSpace: "nowrap" }}>
             {total} result{total !== 1 ? "s" : ""}
           </span>
         )}
@@ -752,7 +755,7 @@ function ProperPivotTable({ pivot, height, conditionalFormatting, showCellBars, 
                           style={{ ...S.thSub, top: `${(dimIdx + 2) * rowHeight}px` }}>
                         {fmtHeaderVal(combo[dimIdx + 1])}
                         {pivot.metrics.length > 1 && (
-                          <div style={{ fontSize: 9, color: "#4a8fa8", fontWeight: 400 }}>{mk}</div>
+                          <div style={{ fontSize: 9, color: "var(--chip-sub)", fontWeight: 400 }}>{mk}</div>
                         )}
                       </th>
                     ))
@@ -771,7 +774,7 @@ function ProperPivotTable({ pivot, height, conditionalFormatting, showCellBars, 
                     <th key={combo.join("||") + mk} style={{ ...S.thBase, textAlign: "center" }}>
                       {fmtHeaderVal(combo[0])}
                       {pivot.metrics.length > 1 && (
-                        <div style={{ fontSize: 9, color: "#5a9fbf" }}>{mk}</div>
+                        <div style={{ fontSize: 9, color: "var(--pv-sub-text)" }}>{mk}</div>
                       )}
                     </th>
                   ))
@@ -1112,7 +1115,7 @@ function FlatTable({
         <SearchBar value={searchInput} onChange={setSearchInput}
                    placeholder={serverMode ? "Search all rows..." : "Search table..."} />
         {search && !loading && (
-          <span style={{ fontSize: 10, color: "#4a5568", whiteSpace: "nowrap" }}>
+          <span style={{ fontSize: 10, color: "var(--pv-faint)", whiteSpace: "nowrap" }}>
             {total.toLocaleString()} result{total !== 1 ? "s" : ""}
           </span>
         )}
@@ -1148,9 +1151,9 @@ function FlatTable({
                         {sortable && (
                           <span style={{ display: "inline-flex", flexDirection: "column", lineHeight: 0, marginLeft: 1 }}>
                             <span style={{ fontSize: 8, lineHeight: "8px",
-                                           color: active && sortDir === "asc" ? "#1FA8C9" : "#4a5568" }}>▲</span>
+                                           color: active && sortDir === "asc" ? "#1FA8C9" : "var(--pv-faint)" }}>▲</span>
                             <span style={{ fontSize: 8, lineHeight: "8px",
-                                           color: active && sortDir === "desc" ? "#1FA8C9" : "#4a5568" }}>▼</span>
+                                           color: active && sortDir === "desc" ? "#1FA8C9" : "var(--pv-faint)" }}>▼</span>
                           </span>
                         )}
                       </span>
