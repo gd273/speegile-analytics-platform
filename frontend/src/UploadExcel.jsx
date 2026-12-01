@@ -259,13 +259,13 @@ const UploadExcel = ({ navigate }) => {
   // ─────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-lg bg-white p-8 rounded-2xl shadow-2xl border border-indigo-100">
+    <div className="min-h-screen bg-gray-50 dark:bg-[#0D1117] flex items-center justify-center p-4">
+      <div className="w-full max-w-lg bg-white dark:bg-[#1E2129] p-8 rounded-2xl shadow-2xl border border-indigo-100 dark:border-white/10">
 
-        <h2 className="text-3xl font-extrabold text-indigo-700 text-center mb-6">
+        <h2 className="text-3xl font-extrabold text-indigo-700 dark:text-indigo-300 text-center mb-6">
           Upload Data
         </h2>
-        <p className="text-center text-gray-500 mb-8">
+        <p className="text-center text-gray-500 dark:text-slate-400 mb-8">
           Upload a new <strong>Excel file (.xlsx)</strong> to process and
           refresh the data used for visualizations.
         </p>
@@ -275,8 +275,8 @@ const UploadExcel = ({ navigate }) => {
           <div
             className={`flex items-center p-4 mb-6 rounded-xl ${
               message.type === "success"
-                ? "bg-green-100 text-green-700 border border-green-300"
-                : "bg-red-100 text-red-700 border border-red-300"
+                ? "bg-green-100 text-green-700 border border-green-300 dark:bg-green-500/10 dark:text-green-400 dark:border-green-500/30"
+                : "bg-red-100 text-red-700 border border-red-300 dark:bg-red-500/10 dark:text-red-400 dark:border-red-500/30"
             } shadow-md`}
             role="alert"
           >
@@ -299,8 +299,8 @@ const UploadExcel = ({ navigate }) => {
             onDrop={handleDrop}
             className={`border-2 border-dashed rounded-xl transition duration-300 ease-in-out ${
               isDragging
-                ? "border-indigo-600 bg-indigo-100 scale-[1.02]"
-                : "border-indigo-300 bg-indigo-50 hover:border-indigo-500"
+                ? "border-indigo-600 bg-indigo-100 dark:bg-indigo-500/20 scale-[1.02]"
+                : "border-indigo-300 bg-indigo-50 hover:border-indigo-500 dark:border-indigo-400/40 dark:bg-indigo-500/10"
             }`}
           >
             <input
@@ -318,13 +318,13 @@ const UploadExcel = ({ navigate }) => {
               {file ? (
                 <>
                   <FileText className="w-12 h-12 text-indigo-600 mb-3" />
-                  <p className="font-semibold text-gray-800">
+                  <p className="font-semibold text-gray-800 dark:text-slate-100">
                     File selected:{" "}
                     <span className="text-indigo-600 font-bold break-all">
                       {file.name}
                     </span>
                   </p>
-                  <p className="text-sm text-gray-500 mt-1">
+                  <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
                     Click to select a different file.
                   </p>
                 </>
@@ -335,7 +335,7 @@ const UploadExcel = ({ navigate }) => {
                       isDragging ? "text-indigo-600" : "text-indigo-400"
                     }`}
                   />
-                  <p className="text-lg font-medium text-gray-700">
+                  <p className="text-lg font-medium text-gray-700 dark:text-slate-300">
                     {isDragging ? (
                       <span className="text-indigo-600 font-semibold">
                         Drop your file here!
@@ -349,7 +349,7 @@ const UploadExcel = ({ navigate }) => {
                       </>
                     )}
                   </p>
-                  <p className="text-sm text-gray-500 mt-1">
+                  <p className="text-sm text-gray-500 dark:text-slate-400 mt-1">
                     Max file size 50MB (.xlsx or .csv)
                   </p>
                 </>
@@ -380,10 +380,10 @@ const UploadExcel = ({ navigate }) => {
         
         {/* ── Navigate to dashboards after successful upload ── */}
         {isSuccess && (
-          <div className="mt-8 pt-6 border-t border-gray-100">
+          <div className="mt-8 pt-6 border-t border-gray-100 dark:border-white/10">
             <button
               onClick={() => navigate("dashboards")}
-              className="w-full flex items-center justify-center gap-2 px-4 py-3 text-lg font-medium rounded-lg text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition duration-150 ease-in-out focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+              className="w-full flex items-center justify-center gap-2 px-4 py-3 text-lg font-medium rounded-lg text-indigo-600 bg-indigo-50 hover:bg-indigo-100 dark:text-indigo-300 dark:bg-indigo-500/10 dark:hover:bg-indigo-500/20 transition duration-150 ease-in-out focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
             >
               <Home className="w-5 h-5" />
               Go to Dashboards
@@ -401,11 +401,11 @@ const UploadExcel = ({ navigate }) => {
           aria-modal="true"
           aria-labelledby="stock-date-title"
         >
-          <div className="w-full max-w-sm bg-white p-6 rounded-2xl shadow-2xl border border-indigo-100">
-            <h3 id="stock-date-title" className="text-xl font-bold text-indigo-700 mb-2">
+          <div className="w-full max-w-sm bg-white dark:bg-[#1E2129] p-6 rounded-2xl shadow-2xl border border-indigo-100 dark:border-white/10">
+            <h3 id="stock-date-title" className="text-xl font-bold text-indigo-700 dark:text-indigo-300 mb-2">
               Stock date
             </h3>
-            <p className="text-sm text-gray-500 mb-4">
+            <p className="text-sm text-gray-500 dark:text-slate-400 mb-4">
               Enter the date this stock file is <strong>as of</strong>. It must be later than the
               last stock date already loaded.
             </p>
@@ -414,14 +414,14 @@ const UploadExcel = ({ navigate }) => {
               value={stockDate}
               max={todayStr()}
               onChange={(e) => setStockDate(e.target.value)}
-              className="w-full px-3 py-2 border border-indigo-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3 py-2 border border-indigo-300 dark:border-white/10 dark:bg-[#161B22] dark:text-slate-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
               autoFocus
             />
             <div className="flex justify-end gap-3 mt-6">
               <button
                 type="button"
                 onClick={() => setShowDateModal(false)}
-                className="px-4 py-2 rounded-lg text-gray-700 bg-gray-100 hover:bg-gray-200"
+                className="px-4 py-2 rounded-lg text-gray-700 bg-gray-100 hover:bg-gray-200 dark:text-slate-300 dark:bg-white/10 dark:hover:bg-white/20"
               >
                 Cancel
               </button>
