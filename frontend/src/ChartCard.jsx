@@ -2,6 +2,11 @@ import React, { useState, useEffect, useRef } from "react";
 import ReactECharts from "echarts-for-react";
 import api from "./api";
 import PivotTable from "./PivotTable";
+import { useTheme, chartTheme } from "./ThemeContext";
+
+// Active chart palette. ECharts options are plain JS (they cannot read CSS variables),
+// so ChartCard sets this from the current theme on every render before building options.
+let T = chartTheme("light");
 
 const COLORS = [
   "#1FA8C9","#454E7C","#FF7F44","#66C4DA","#E04355",
@@ -391,37 +396,37 @@ const Skeleton = ({ height }) => (
           animation: `skbar 0.9s ${i * 0.07}s ease-in-out infinite alternate`, opacity: 0.45 }} />
       ))}
     </div>
-    <span style={{ fontSize: 11, color: "#4a5568", letterSpacing: "0.06em" }}>Loading analytics...</span>
+    <span style={{ fontSize: 11, color: T.mutedText, letterSpacing: "0.06em" }}>Loading analytics...</span>
     <style>{`@keyframes skbar{from{opacity:.12;transform:scaleY(.3)}to{opacity:.7;transform:scaleY(1)}}`}</style>
   </div>
 );
 
-const darkTooltip = {
-  backgroundColor: "#12151f", borderColor: "rgba(255,255,255,0.08)", borderWidth: 1,
-  textStyle: { color: "#e2e8f0", fontSize: 11, fontFamily: "inherit" },
-  extraCssText: "box-shadow:0 12px 40px rgba(0,0,0,0.7);border-radius:8px;padding:10px 14px;",
-};
+const getTooltip = () => ({
+  backgroundColor: T.tooltipBg, borderColor: T.tooltipBorder, borderWidth: 1,
+  textStyle: { color: T.tooltipText, fontSize: 11, fontFamily: "inherit" },
+  extraCssText: `box-shadow:${T.tooltipShadow};border-radius:8px;padding:10px 14px;`,
+});
 
 // Single-series hover tooltip — shows ONLY the item under the cursor,
 // not every series at that x-position. Used by both bar and line charts
 // so hovering one bar/point never dumps a long stacked list of every
 // category's value.
-const singleItemTooltip = {
-  trigger: "item", ...darkTooltip,
+const getSingleItemTooltip = () => ({
+  trigger: "item", ...getTooltip(),
   formatter: (p) =>
-    `<div style="color:#64748b;font-size:10px;margin-bottom:4px;font-weight:600">${p.name}</div>
+    `<div style="color:${T.tooltipHead};font-size:10px;margin-bottom:4px;font-weight:600">${p.name}</div>
      <div style="display:flex;align-items:center;gap:6px">
        <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${p.color}"></span>
-       <span style="color:#94a3b8;font-size:10px;flex:1">${p.seriesName}</span>
-       <span style="color:#e2e8f0;font-weight:600;padding-left:12px">${fmtNum(p.value)}</span>
+       <span style="color:${T.tooltipSub};font-size:10px;flex:1">${p.seriesName}</span>
+       <span style="color:${T.tooltipText};font-weight:600;padding-left:12px">${fmtNum(p.value)}</span>
      </div>`,
-};
+});
 
 const axisX = (cats) => ({
   type: "category", data: cats,
-  axisLine: { lineStyle: { color: "#2d3748" } }, axisTick: { show: false },
+  axisLine: { lineStyle: { color: T.axisLine } }, axisTick: { show: false },
   axisLabel: {
-  color:      "#8b9ab0",
+  color:      T.axisText,
   fontSize:   11,
   fontFamily: "inherit",
   interval: 0,
@@ -442,15 +447,15 @@ const axisX = (cats) => ({
 
 const axisY = () => ({
   type: "value", axisLine: { show: false }, axisTick: { show: false },
-  axisLabel: { color: "#8b9ab0", fontSize: 10, fontFamily: "inherit", formatter: fmtNum },
-  splitLine: { lineStyle: { color: "rgba(255,255,255,0.05)", type: "dashed" } },
+  axisLabel: { color: T.axisText, fontSize: 10, fontFamily: "inherit", formatter: fmtNum },
+  splitLine: { lineStyle: { color: T.splitLine, type: "dashed" } },
 });
 const scrollLegend = (keys) => ({
   type: "scroll", orient: "horizontal", bottom: 6,
   left: "center",
-  pageIconColor: "#8b9ab0", pageIconInactiveColor: "#2d3748",
-  pageTextStyle: { color: "#8b9ab0", fontSize: 12 },
-  textStyle: { color: "#8b9ab0", fontSize: 13, fontFamily: "inherit" },
+  pageIconColor: T.axisText, pageIconInactiveColor: T.axisLine,
+  pageTextStyle: { color: T.axisText, fontSize: 12 },
+  textStyle: { color: T.axisText, fontSize: 13, fontFamily: "inherit" },
   icon: "circle", itemHeight: 10, itemGap: 16, show: keys.length >= 1,
 });
 
@@ -485,19 +490,19 @@ const scrollLegend = (keys) => ({
     legend: scrollLegend(keys),
     // ── Multi-series "axis" tooltip (shows every series stacked at once) ──
     // Kept here for chart types that still want it (mixed, treemap, funnel, etc).
-    // Bar and line charts explicitly override this below with singleItemTooltip
+    // Bar and line charts explicitly override this below with getSingleItemTooltip()
     // so hovering shows only the one bar/point under the cursor.
     tooltip: {
-      trigger: "axis", ...darkTooltip,
-      axisPointer: { lineStyle: { color: "rgba(255,255,255,0.08)" } },
+      trigger: "axis", ...getTooltip(),
+      axisPointer: { lineStyle: { color: T.pointerLine } },
       formatter(params) {
         const label = params[0]?.axisValue ?? "";
-        let html = `<div style="color:#64748b;font-size:10px;margin-bottom:5px;font-weight:600">${label}</div>`;
+        let html = `<div style="color:${T.tooltipHead};font-size:10px;margin-bottom:5px;font-weight:600">${label}</div>`;
         params.forEach(p => {
           html += `<div style="display:flex;align-items:center;gap:6px;margin:2px 0">
             <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${p.color}"></span>
-            <span style="color:#94a3b8;font-size:10px;flex:1">${p.seriesName}</span>
-            <span style="color:#e2e8f0;font-weight:600;padding-left:12px">${fmtNum(p.value)}</span>
+            <span style="color:${T.tooltipSub};font-size:10px;flex:1">${p.seriesName}</span>
+            <span style="color:${T.tooltipText};font-weight:600;padding-left:12px">${fmtNum(p.value)}</span>
           </div>`;
         });
         return html;
@@ -543,12 +548,12 @@ const scrollLegend = (keys) => ({
           backgroundColor: "transparent",
           animation: true,
           tooltip: {
-            ...darkTooltip,
+            ...getTooltip(),
             formatter: (p) =>
-              `<div style="color:#64748b;font-size:10px;margin-bottom:4px">
+              `<div style="color:${T.tooltipHead};font-size:10px;margin-bottom:4px">
                 ${xVals[p.data[0]]} · ${yVals[p.data[1]]}
               </div>
-              <span style="color:#e2e8f0;font-weight:700;font-size:14px">
+              <span style="color:${T.tooltipText};font-weight:700;font-size:14px">
                 ${fmtNum(p.data[2])}
               </span>`,
           },
@@ -556,31 +561,31 @@ const scrollLegend = (keys) => ({
           xAxis: {
               type: "category",
               data: xVals,
-              axisLine:  { lineStyle: { color: "#2d3748" } },
+              axisLine:  { lineStyle: { color: T.axisLine } },
               axisTick:  { show: false },
               axisLabel: {
-                color:      "#e2e8f0",
+                color:      T.strongText,
                 fontSize:   14,
                 fontWeight: "bold",
                 fontFamily: "inherit",
               },
               splitArea: { show: true, areaStyle: {
-                color: ["rgba(255,255,255,0.02)", "rgba(255,255,255,0.0)"]
+                color: [T.gaugeTrack, "rgba(255,255,255,0.0)"]
               }},
             },
           yAxis: {
               type: "category",
               data: yVals,
-              axisLine:  { lineStyle: { color: "#2d3748" } },
+              axisLine:  { lineStyle: { color: T.axisLine } },
               axisTick:  { show: false },
               axisLabel: {
-                color:      "#e2e8f0",
+                color:      T.strongText,
                 fontSize:   14,
                 fontWeight: "bold",
                 fontFamily: "inherit",
               },
               splitArea: { show: true, areaStyle: {
-                color: ["rgba(255,255,255,0.02)", "rgba(255,255,255,0.0)"]
+                color: [T.gaugeTrack, "rgba(255,255,255,0.0)"]
               }},
             },
 
@@ -602,7 +607,7 @@ const scrollLegend = (keys) => ({
                 "#f9f000",
               ],
             },
-            textStyle:    { color: "#8b9ab0", fontSize: 25, fontFamily: "inherit", fontWeight: "600", padding:  [6, 0, 0, 0], },
+            textStyle:    { color: T.axisText, fontSize: 25, fontFamily: "inherit", fontWeight: "600", padding:  [6, 0, 0, 0], },
             itemWidth:    14,
             itemHeight:   120,
           },
@@ -671,7 +676,7 @@ const scrollLegend = (keys) => ({
       finalData.push({
         name:  `Other (${otherSlices.length})`,
         value: otherVal,
-        itemStyle: { color: "#4a5568" },
+        itemStyle: { color: T.otherSlice },
       });
     }
 
@@ -705,25 +710,25 @@ const scrollLegend = (keys) => ({
         fontSize:        10,
         padding:         [3, 8],
         borderRadius:    4,
-        color:           "#8b9ab0",
-        borderColor:     "rgba(255,255,255,0.18)",
-        backgroundColor: "rgba(255,255,255,0.04)",
+        color:           T.axisText,
+        borderColor:     T.btnBorder,
+        backgroundColor: T.btnBg,
       },
       selectorItemGap: 6,
     },
     tooltip: {
-      trigger: "item", ...darkTooltip,
+      trigger: "item", ...getTooltip(),
       formatter: p =>
-        `<div style="color:#94a3b8;font-size:11px;font-weight:600;margin-bottom:4px">${p.name}</div>
+        `<div style="color:${T.tooltipSub};font-size:11px;font-weight:600;margin-bottom:4px">${p.name}</div>
          <span style="color:${p.color};font-size:14px;font-weight:700">${fmtNum(p.value)}</span>
-         <span style="color:#64748b;font-size:10px"> · ${p.percent.toFixed(1)}%</span>`,
+         <span style="color:${T.tooltipHead};font-size:10px"> · ${p.percent.toFixed(1)}%</span>`,
     },
     graphic: [{
       type: "text", left: "center", top: "center",
       style: {
         text: `Total\n${fmtNum(total)}`,
         textAlign:  "center", fontSize: 11,
-        fill:       "#94a3b8", lineHeight: 20,
+        fill:       T.tooltipSub, lineHeight: 20,
         fontWeight: "600", fontFamily: "inherit"
       },
     }],
@@ -735,7 +740,7 @@ const scrollLegend = (keys) => ({
       itemStyle: { borderRadius: 4, borderWidth: 0 },
       label: {
         show:     true,
-        color:    "#8b9ab0",
+        color:    T.axisText,
         fontSize: 10,
         fontFamily: "inherit",
         overflow: "truncate",
@@ -745,7 +750,7 @@ const scrollLegend = (keys) => ({
           return `${p.name}\n${fmtNum(p.value)}`;
         },
       },
-      labelLine: { lineStyle: { color: "#334155" } },
+      labelLine: { lineStyle: { color: T.labelLine } },
       emphasis:  {
         scale: true, scaleSize: 5,
         itemStyle: { shadowBlur: 20, shadowColor: "rgba(0,0,0,0.6)" }
@@ -769,7 +774,7 @@ const scrollLegend = (keys) => ({
       // ← Overrides base's multi-series "axis" tooltip. Hovering a single
       // bar now shows only that bar's series/value, not every series
       // stacked at that x-position.
-      tooltip: singleItemTooltip,
+      tooltip: getSingleItemTooltip(),
        legend: {
           ...scrollLegend(sortedKeys),
           selector: [
@@ -781,9 +786,9 @@ const scrollLegend = (keys) => ({
             fontSize: 10,
             padding:  [3, 8],
             borderRadius:     4,
-            color:            "#8b9ab0",
-            borderColor:      "rgba(255,255,255,0.18)",
-            backgroundColor:  "rgba(255,255,255,0.04)",
+            color:            T.axisText,
+            borderColor:      T.btnBorder,
+            backgroundColor:  T.btnBg,
           },
           selectorItemGap: 6,
         },
@@ -796,12 +801,12 @@ const scrollLegend = (keys) => ({
           xAxisIndex:      [0],
           bottom:          36,
           height:          22,
-          borderColor:     "rgba(255,255,255,0.08)",
-          backgroundColor: "rgba(255,255,255,0.03)",
+          borderColor:     T.zoomBorder,
+          backgroundColor: T.zoomBg,
           fillerColor:     "rgba(31,168,201,0.18)",
           handleStyle:     { color: "#1FA8C9", borderColor: "#1FA8C9" },
           moveHandleStyle: { color: "#1FA8C9" },
-          textStyle:       { color: "#64748b", fontSize: 10 },
+          textStyle:       { color: T.zoomText, fontSize: 10 },
           dataBackground: {
             lineStyle: { color: "#1FA8C9", opacity: 0.25 },
             areaStyle: { color: "#1FA8C9", opacity: 0.08 },
@@ -832,7 +837,7 @@ const scrollLegend = (keys) => ({
         label: {
           show: showLabels,
           position: "top",
-          color: "#94a3b8",
+          color: T.tooltipSub,
           distance: 8,
           fontSize: 9,
           fontFamily: "inherit",
@@ -861,18 +866,18 @@ const scrollLegend = (keys) => ({
 //     type: "value",
 //     axisLine:  { show: false },
 //     axisTick:  { show: false },
-//     axisLabel: { color: "#8b9ab0", fontSize: 10, fontFamily: "inherit", formatter: fmtNum },
-//     splitLine: { lineStyle: { color: "rgba(255,255,255,0.05)", type: "dashed" } },
-//     nameTextStyle: { color: "#8b9ab0", fontSize: 9 },
+//     axisLabel: { color: T.axisText, fontSize: 10, fontFamily: "inherit", formatter: fmtNum },
+//     splitLine: { lineStyle: { color: T.splitLine, type: "dashed" } },
+//     nameTextStyle: { color: T.axisText, fontSize: 9 },
 //   });
 
 //   const axisYRight = () => ({
 //     type: "value",
 //     axisLine:  { show: false },
 //     axisTick:  { show: false },
-//     axisLabel: { color: "#8b9ab0", fontSize: 10, fontFamily: "inherit", formatter: fmtNum },
+//     axisLabel: { color: T.axisText, fontSize: 10, fontFamily: "inherit", formatter: fmtNum },
 //     splitLine: { show: false },
-//     nameTextStyle: { color: "#8b9ab0", fontSize: 9 },
+//     nameTextStyle: { color: T.axisText, fontSize: 9 },
 //   });
 
 //   return {
@@ -888,7 +893,7 @@ const scrollLegend = (keys) => ({
 //       icon: "circle",
 //       itemHeight: 10,
 //       itemGap: 24,
-//       textStyle: { color: "#8b9ab0", fontSize: 11, fontFamily: "inherit" },
+//       textStyle: { color: T.axisText, fontSize: 11, fontFamily: "inherit" },
 //       data: [
 //         { name: leftKey,  icon: "circle", itemStyle: { color: getColor(leftKey,  0) } },
 //         { name: rightKey, icon: "circle", itemStyle: { color: getColor(rightKey, 1) } },
@@ -914,7 +919,7 @@ const scrollLegend = (keys) => ({
 //         label: {
 //           show: showLabels,
 //           position: "top",
-//           color: "#94a3b8",
+//           color: T.tooltipSub,
 //           fontSize: 9,
 //           fontFamily: "inherit",
 //           fontWeight: "600",
@@ -936,7 +941,7 @@ const scrollLegend = (keys) => ({
 //         label: {
 //           show: showLabels,
 //           position: "top",
-//           color: "#94a3b8",
+//           color: T.tooltipSub,
 //           fontSize: 9,
 //           fontFamily: "inherit",
 //           fontWeight: "600",
@@ -971,18 +976,18 @@ if (type === "mixed") {
     type: "value",
     axisLine:  { show: false },
     axisTick:  { show: false },
-    axisLabel: { color: "#8b9ab0", fontSize: 10, fontFamily: "inherit", formatter: fmtNum },
-    splitLine: { lineStyle: { color: "rgba(255,255,255,0.05)", type: "dashed" } },
-    nameTextStyle: { color: "#8b9ab0", fontSize: 9 },
+    axisLabel: { color: T.axisText, fontSize: 10, fontFamily: "inherit", formatter: fmtNum },
+    splitLine: { lineStyle: { color: T.splitLine, type: "dashed" } },
+    nameTextStyle: { color: T.axisText, fontSize: 9 },
   });
 
   // const axisYRight = () => ({
   //   type: "value",
   //   axisLine:  { show: false },
   //   axisTick:  { show: false },
-  //   axisLabel: { color: "#8b9ab0", fontSize: 10, fontFamily: "inherit", formatter: fmtNum },
+  //   axisLabel: { color: T.axisText, fontSize: 10, fontFamily: "inherit", formatter: fmtNum },
   //   splitLine: { show: false },
-  //   nameTextStyle: { color: "#8b9ab0", fontSize: 9 },
+  //   nameTextStyle: { color: T.axisText, fontSize: 9 },
   // });
 
   const niceCeil = (n) => {
@@ -1007,9 +1012,9 @@ if (type === "mixed") {
     max: rightAxisMax,
     axisLine:  { show: false },
     axisTick:  { show: false },
-    axisLabel: { color: "#8b9ab0", fontSize: 10, fontFamily: "inherit", formatter: fmtNum },
+    axisLabel: { color: T.axisText, fontSize: 10, fontFamily: "inherit", formatter: fmtNum },
     splitLine: { show: false },
-    nameTextStyle: { color: "#8b9ab0", fontSize: 9 },
+    nameTextStyle: { color: T.axisText, fontSize: 9 },
   });
 
   const makeSeriesEntry = (key, axisIndex, seriesType) => {
@@ -1017,7 +1022,7 @@ if (type === "mixed") {
     const labelCfg = {
       show: showLabels,
       position: "top",
-      color: "#94a3b8",
+      color: T.tooltipSub,
       fontSize: 9,
       fontFamily: "inherit",
       fontWeight: "600",
@@ -1098,16 +1103,16 @@ if (type === "mixed") {
 
     tooltip: {
       trigger: "axis",
-      ...darkTooltip,
+      ...getTooltip(),
       axisPointer: { type: "shadow" },
       formatter(params) {
         const label = params[0]?.axisValueLabel ?? params[0]?.axisValue ?? "";
-        let html = `<div style="color:#64748b;font-size:10px;margin-bottom:5px;font-weight:600">${label}</div>`;
+        let html = `<div style="color:${T.tooltipHead};font-size:10px;margin-bottom:5px;font-weight:600">${label}</div>`;
         params.forEach(p => {
           html += `<div style="display:flex;align-items:center;gap:6px;margin:2px 0">
             <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${p.color}"></span>
-            <span style="color:#94a3b8;font-size:10px;flex:1">${p.seriesName}</span>
-            <span style="color:#e2e8f0;font-weight:600;padding-left:12px">${fmtNum(p.value)}</span>
+            <span style="color:${T.tooltipSub};font-size:10px;flex:1">${p.seriesName}</span>
+            <span style="color:${T.tooltipText};font-weight:600;padding-left:12px">${fmtNum(p.value)}</span>
           </div>`;
         });
         return html;
@@ -1120,7 +1125,7 @@ if (type === "mixed") {
       bottom: 4,
       itemHeight: 10,
       itemGap: 24,
-      textStyle: { color: "#8b9ab0", fontSize: 11, fontFamily: "inherit" },
+      textStyle: { color: T.axisText, fontSize: 11, fontFamily: "inherit" },
       data: [
         { name: leftKey,  icon: leftType  === "bar" ? "rect" : "circle", itemStyle: { color: getColor(leftKey,  0) } },
         { name: rightKey, icon: rightType === "bar" ? "rect" : "circle", itemStyle: { color: getColor(rightKey, 1) } },
@@ -1159,9 +1164,9 @@ if (type === "line") {
     fontSize: 10,
     padding:  [3, 8],
     borderRadius:     4,
-    color:            "#8b9ab0",
-    borderColor:      "rgba(255,255,255,0.18)",
-    backgroundColor:  "rgba(255,255,255,0.04)",
+    color:            T.axisText,
+    borderColor:      T.btnBorder,
+    backgroundColor:  T.btnBg,
   },
   selectorItemGap: 6,
 },
@@ -1172,7 +1177,7 @@ if (type === "line") {
     // ← Overrides base's multi-series "axis" tooltip. Hovering a single
     // point now shows only that point's series/value, not every series
     // stacked at that x-position.
-    tooltip: singleItemTooltip,
+    tooltip: getSingleItemTooltip(),
     series: sortedKeys.map((k, i) => ({
       type: "line", name: k, data: sData(k), smooth: false,
       triggerLineEvent: true,
@@ -1182,7 +1187,7 @@ if (type === "line") {
       lineStyle: { color: getColor(k, i), width: 2.5 },
       itemStyle: { color: getColor(k, i) },
       label: {
-        show: showLabels, position: "top", color: "#94a3b8",
+        show: showLabels, position: "top", color: T.tooltipSub,
         fontSize: 9, fontFamily: "inherit", fontWeight: "600",
         formatter: p => fmtNum(p.value),
       },
@@ -1211,9 +1216,9 @@ if (type === "line") {
     fontSize: 10,
     padding:  [3, 8],
     borderRadius:     4,
-    color:            "#8b9ab0",
-    borderColor:      "rgba(255,255,255,0.18)",
-    backgroundColor:  "rgba(255,255,255,0.04)",
+    color:            T.axisText,
+    borderColor:      T.btnBorder,
+    backgroundColor:  T.btnBg,
   },
   selectorItemGap: 6,
 },
@@ -1248,7 +1253,7 @@ if (type === "line") {
     const numKey = keys.find(k => data.some(r => !isNaN(Number(r[k])))) || keys[0];
     return {
       ...base,
-      tooltip: { trigger: "item", ...darkTooltip, formatter: p => `<div style="color:#94a3b8;font-size:11px">${p.name}</div><span style="color:${p.color};font-weight:600">${fmtNum(p.value)}</span>` },
+      tooltip: { trigger: "item", ...getTooltip(), formatter: p => `<div style="color:${T.tooltipSub};font-size:11px">${p.name}</div><span style="color:${p.color};font-weight:600">${fmtNum(p.value)}</span>` },
       series: [{
             type:       "treemap",
             roam:       false,
@@ -1344,6 +1349,9 @@ export default function ChartCard({
   const cancelRef  = useRef(false);
   const echartsRef = useRef(null);
   const cardRef    = useRef(null);
+
+  const { theme } = useTheme();
+  T = chartTheme(theme);   // palette for every option built during this render
 
   const height = useChartHeight(heightProp);
 
@@ -1611,7 +1619,7 @@ const serverRequest = useServerTable ? {
 
     if (loading) return <Skeleton height={height} />;
     if (error) return (
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height, color: "#f87171", fontSize: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height, color: T.danger, fontSize: 12 }}>
         ⚠ {error}
       </div>
     );
@@ -1635,10 +1643,10 @@ const serverRequest = useServerTable ? {
     </div>
 
     <div style={{ textAlign:"center", animation:"nd-fi 0.5s ease-out 0.15s both" }}>
-      <div style={{ fontSize:13, fontWeight:600, color:"#cbd5e1", marginBottom:5 }}>
+      <div style={{ fontSize:13, fontWeight:600, color:T.emptyTitle, marginBottom:5 }}>
         No data for current filters
       </div>
-      <div style={{ fontSize:11, color:"#475569", lineHeight:1.55 }}>
+      <div style={{ fontSize:11, color:T.mutedText, lineHeight:1.55 }}>
         Try adjusting or clearing your filters
       </div>
     </div>
@@ -1814,11 +1822,11 @@ return (
 
   const cardBorder = isSource
     ? "1px solid rgba(31,168,201,0.6)"
-    : isFiltered ? "1px solid rgba(255,255,255,0.04)" : "1px solid rgba(255,255,255,0.065)";
+    : isFiltered ? `1px solid ${T.cardBorderFiltered}` : `1px solid ${T.cardBorder}`;
 
   return (
     <div ref={cardRef} style={{
-      background: "#1e2129",
+      background: T.cardBg,
       border: cardBorder,
       borderRadius: 10,
       padding: "14px 16px 10px",
@@ -1832,8 +1840,8 @@ return (
       display: "flex",
       flexDirection: "column",
       boxShadow: isSource
-        ? "0 0 0 1px rgba(31,168,201,0.3), 0 4px 24px rgba(0,0,0,0.35)"
-        : "0 4px 24px rgba(0,0,0,0.35)",
+        ? `0 0 0 1px rgba(31,168,201,0.3), ${T.cardShadow}`
+        : T.cardShadow,
       opacity: isFiltered && !isSource ? 0.85 : 1,
       transition: "opacity .2s, border .2s, box-shadow .2s",
     }}>
@@ -1841,7 +1849,7 @@ return (
       <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 3, background: `linear-gradient(90deg,${COLORS[0]},${COLORS[1]},${COLORS[6]})`, opacity: 0.75 }} />
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10, paddingTop: 2 }}>
-        <h3 style={{ fontSize: 13, fontWeight: 600, color: "#cbd5e1", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", margin: 0 }}>
+        <h3 style={{ fontSize: 13, fontWeight: 600, color: T.cardTitle, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", margin: 0 }}>
           {title}
         </h3>
         <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0, marginLeft: 8 }}>
