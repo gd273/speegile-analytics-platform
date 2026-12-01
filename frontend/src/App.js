@@ -16,7 +16,10 @@ import {
   Download,
   Menu,
   X,
+  Sun,
+  Moon,
 } from "lucide-react";
+import { useTheme } from "./ThemeContext";
 import {
   Routes,
   Route,
@@ -154,6 +157,7 @@ function App() {
 
   const navigate = useNavigate();
   const location = useLocation();
+  const { theme, toggleTheme } = useTheme();
 
   // Check Auth on Load
   useEffect(() => {
@@ -302,24 +306,29 @@ function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-100">
+      <div className="min-h-screen flex items-center justify-center bg-gray-100 dark:bg-[#0D1117]">
         <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
-        <p className="ml-3 text-lg text-gray-700">Loading application...</p>
+        <p className="ml-3 text-lg text-gray-700 dark:text-slate-300">Loading application...</p>
       </div>
     );
   }
 
   if (!isAuthenticated) {
-    return <Login onLoginSuccess={handleLoginSuccess} />;
+    return (
+      <>
+        <OrientationWarning />
+        <Login onLoginSuccess={handleLoginSuccess} />
+      </>
+    );
   }
 
   const isActive = (path) => location.pathname === path;
 
   return (
-    <div className="h-screen bg-gray-100 font-sans flex flex-col overflow-hidden">
+    <div className="h-screen bg-[var(--bg-page)] font-sans flex flex-col overflow-hidden">
     <OrientationWarning />
       {/* --- NAV BAR --- */}
-      <nav className="w-full bg-white shadow-md border-b border-gray-200 relative z-50">
+      <nav className="w-full bg-white dark:bg-[#12151F] shadow-md border-b border-gray-200 dark:border-white/10 relative z-50">
         {/* ── DESKTOP NAV (md and above) ─────────────────────── */}
         <div className="hidden lg:flex items-center justify-between p-4">
           {/* Left: Logo + Dropdowns */}
@@ -343,8 +352,8 @@ function App() {
                   }}
                   className={`flex items-center gap-2 px-3 py-2 rounded-lg transition select-none ${
                     isActive("/dashboards") || isDropdownOpen
-                      ? "bg-blue-100 text-blue-700 font-semibold"
-                      : "text-gray-600 hover:bg-gray-50"
+                      ? "bg-blue-100 text-blue-700 font-semibold dark:bg-[#1FA8C9]/20 dark:text-[#67c5d8]"
+                      : "text-gray-600 hover:bg-gray-50 dark:text-slate-300 dark:hover:bg-white/5"
                   }`}
                 >
                   <Home className="w-4 h-4" />
@@ -356,9 +365,9 @@ function App() {
 
                 {isDropdownOpen && (
                   <div className="absolute top-full left-0 mt-1 flex z-50 shadow-xl rounded-lg">
-                    <div className="w-52 bg-white border border-gray-200 rounded-l-lg overflow-hidden">
+                    <div className="w-52 bg-white dark:bg-[#12151F] border border-gray-200 dark:border-white/10 rounded-l-lg overflow-hidden">
                       {Object.keys(groupedDashboards).length === 0 ? (
-                        <p className="px-4 py-3 text-sm text-gray-500">
+                        <p className="px-4 py-3 text-sm text-gray-500 dark:text-slate-400">
                           No dashboards available
                         </p>
                       ) : (
@@ -377,13 +386,13 @@ function App() {
                             }}
                             className={`flex items-center justify-between px-4 py-3 cursor-pointer text-sm transition border-l-4 ${
                               hoveredCategory === category
-                                ? "bg-blue-50 text-blue-700 border-blue-600 font-medium"
-                                : "text-gray-700 border-transparent hover:bg-gray-50"
+                                ? "bg-blue-50 text-blue-700 border-blue-600 font-medium dark:bg-[#1FA8C9]/15 dark:text-[#67c5d8] dark:border-[#1FA8C9]"
+                                : "text-gray-700 border-transparent hover:bg-gray-50 dark:text-slate-300 dark:hover:bg-white/5"
                             }`}
                           >
                             <span>{category}</span>
                             <span className="flex items-center gap-1">
-                              <span className="text-xs text-gray-400">
+                              <span className="text-xs text-gray-400 dark:text-slate-500">
                                 {groupedDashboards[category].length}
                               </span>
                               <ChevronDown className="w-3 h-3 -rotate-90 opacity-40" />
@@ -404,10 +413,10 @@ function App() {
                             150,
                           );
                         }}
-                        className="w-64 bg-white border border-l-0 border-gray-200 rounded-r-lg overflow-hidden max-h-80 overflow-y-auto"
+                        className="w-64 bg-white dark:bg-[#12151F] border border-l-0 border-gray-200 dark:border-white/10 rounded-r-lg overflow-hidden max-h-80 overflow-y-auto"
                       >
-                        <div className="px-4 py-2 bg-gray-50 border-b border-gray-100 sticky top-0">
-                          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                        <div className="px-4 py-2 bg-gray-50 dark:bg-[#161B22] border-b border-gray-100 dark:border-white/10 sticky top-0">
+                          <p className="text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wider">
                             {hoveredCategory}
                           </p>
                         </div>
@@ -415,10 +424,10 @@ function App() {
                           <button
                             key={dash.id}
                             onClick={() => handleDashboardSelect(dash.id)}
-                            className={`block w-full text-left px-4 py-3 text-sm transition border-l-4 hover:bg-gray-50 ${
+                            className={`block w-full text-left px-4 py-3 text-sm transition border-l-4 hover:bg-gray-50 dark:hover:bg-white/5 ${
                               selectedDashboardId === dash.id
-                                ? "border-blue-600 text-blue-700 bg-blue-50 font-medium"
-                                : "border-transparent text-gray-700"
+                                ? "border-blue-600 text-blue-700 bg-blue-50 font-medium dark:border-[#1FA8C9] dark:text-[#67c5d8] dark:bg-[#1FA8C9]/15"
+                                : "border-transparent text-gray-700 dark:text-slate-300"
                             }`}
                           >
                             {dash.title}
@@ -436,8 +445,8 @@ function App() {
                   to="/upload"
                   className={`flex items-center gap-3 p-3 rounded-lg transition ${
                     isActive("/upload")
-                      ? "bg-blue-100 text-blue-700 font-semibold"
-                      : "text-gray-600 hover:bg-gray-50"
+                      ? "bg-blue-100 text-blue-700 font-semibold dark:bg-[#1FA8C9]/20 dark:text-[#67c5d8]"
+                      : "text-gray-600 hover:bg-gray-50 dark:text-slate-300 dark:hover:bg-white/5"
                   }`}
                 >
                   <UploadCloud className="w-4 h-4" />
@@ -451,7 +460,7 @@ function App() {
 
           {/* Center Title */}
           <div className="absolute left-1/2 transform -translate-x-1/2 pointer-events-none">
-            <span className="text-xl font-bold text-gray-800 tracking-tight">
+            <span className="text-xl font-bold text-gray-800 dark:text-slate-100 tracking-tight">
               {brandingName && brandingName.trim() !== ""
                 ? brandingName
                 : defaultBrandingName}
@@ -460,13 +469,23 @@ function App() {
 
           {/* Right: User + Logout */}
           <div className="flex items-center gap-6 ml-auto">
-            <p className="text-sm text-gray-700 m-0">
+            {/* Theme toggle */}
+            <button
+              onClick={toggleTheme}
+              title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+              aria-label="Toggle theme"
+              className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-white/10 transition"
+            >
+              {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              {theme === "dark" ? "Light" : "Dark"}
+            </button>
+            <p className="text-sm text-gray-700 dark:text-slate-300 m-0">
               Signed in as:{" "}
               <span className="font-medium">{user.name || user.username}</span>
             </p>
             <button
               onClick={handleLogout}
-              className="flex items-center gap-2 px-3 py-2 rounded-lg text-red-600 hover:bg-red-50 transition text-sm font-medium"
+              className="flex items-center gap-2 px-3 py-2 rounded-lg text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10 transition text-sm font-medium"
             >
               <LogOut className="w-4 h-4" />
               Logout
@@ -479,7 +498,7 @@ function App() {
           {/* Hamburger Button */}
           <button
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="p-2 rounded-lg text-gray-600 hover:bg-gray-100 transition"
+            className="p-2 rounded-lg text-gray-600 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-white/10 transition"
           >
             {isMobileMenuOpen ? (
               <X className="w-6 h-6" />
@@ -496,13 +515,23 @@ function App() {
             className="w-24 h-auto object-contain"
           />
 
-          {/* Right: Logout icon only on mobile */}
-          <button
-            onClick={handleLogout}
-            className="p-2 rounded-lg text-red-500 hover:bg-red-50 transition"
-          >
-            <LogOut className="w-5 h-5" />
-          </button>
+          {/* Right: Theme toggle + Logout icon on mobile */}
+          <div className="flex items-center gap-1">
+            <button
+              onClick={toggleTheme}
+              aria-label="Toggle theme"
+              className="flex flex-col items-center px-2 py-1 rounded-lg text-gray-600 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-white/10 transition"
+            >
+              {theme === "dark" ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+              <span className="text-[10px] leading-tight">{theme === "dark" ? "Light" : "Dark"}</span>
+            </button>
+            <button
+              onClick={handleLogout}
+              className="p-2 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition"
+            >
+              <LogOut className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* ── MOBILE SLIDE-IN DRAWER (left side) ─────────────── */}
@@ -531,11 +560,11 @@ function App() {
         > */}
         {/* New Drawer */}
         <div
-              className="fixed top-0 left-0 h-full w-72 bg-white z-50 shadow-2xl flex flex-col transform transition-transform duration-300 ease-in-out lg:hidden"
+              className="fixed top-0 left-0 h-full w-72 bg-white dark:bg-[#12151F] z-50 shadow-2xl flex flex-col transform transition-transform duration-300 ease-in-out lg:hidden"
               style={{ transform: isMobileMenuOpen ? "translateX(0)" : "translateX(-100%)" }}
           >
           {/* Drawer Header — Logo + Close button */}
-          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-white/10">
             <BrandLogo
               url={logoUrl}
               fallback={defaultLogoUrl}
@@ -544,18 +573,18 @@ function App() {
             />
             <button
               onClick={() => setIsMobileMenuOpen(false)}
-              className="p-2 rounded-lg text-gray-400 hover:bg-gray-100 transition"
+              className="p-2 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-white/10 transition"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
           {/* Signed in as — fixed */}
-          <div className="px-4 py-3 border-b border-gray-100 bg-gray-50 flex-shrink-0">
-            <p className="text-xs text-gray-500 uppercase tracking-wider font-medium mb-1">
+          <div className="px-4 py-3 border-b border-gray-100 dark:border-white/10 bg-gray-50 dark:bg-[#161B22] flex-shrink-0">
+            <p className="text-xs text-gray-500 dark:text-slate-400 uppercase tracking-wider font-medium mb-1">
               Signed in as
             </p>
-            <p className="text-sm font-semibold text-gray-800">
+            <p className="text-sm font-semibold text-gray-800 dark:text-slate-100">
               {user.name || user.username}
             </p>
           </div>
@@ -563,7 +592,7 @@ function App() {
           {/* Scrollable middle — Dashboards + Upload */}
           <div className="flex-1 overflow-y-auto">
             <div className="px-4 py-3">
-              <p className="text-xs text-gray-500 uppercase tracking-wider font-medium mb-2">
+              <p className="text-xs text-gray-500 dark:text-slate-400 uppercase tracking-wider font-medium mb-2">
                 Dashboards
               </p>
 
@@ -586,8 +615,8 @@ function App() {
                         }}
                         className={`block w-full text-left px-3 py-2 text-sm rounded-lg mb-1 transition border-l-4 ${
                           selectedDashboardId === dash.id
-                            ? "border-blue-600 text-blue-700 bg-blue-50 font-medium"
-                            : "border-transparent text-gray-700 hover:bg-gray-50"
+                            ? "border-blue-600 text-blue-700 bg-blue-50 font-medium dark:border-[#1FA8C9] dark:text-[#67c5d8] dark:bg-[#1FA8C9]/15"
+                            : "border-transparent text-gray-700 hover:bg-gray-50 dark:text-slate-300 dark:hover:bg-white/5"
                         }`}
                       >
                         {dash.title}
@@ -600,14 +629,14 @@ function App() {
 
             {/* Upload Data */}
             {hasUploadAccess && (
-              <div className="px-4 pb-3 border-t border-gray-100 pt-3">
+              <div className="px-4 pb-3 border-t border-gray-100 dark:border-white/10 pt-3">
                 <Link
                   to="/upload"
                   onClick={() => setIsMobileMenuOpen(false)}
                   className={`flex items-center gap-3 px-3 py-2 rounded-lg transition text-sm ${
                     isActive("/upload")
-                      ? "bg-blue-100 text-blue-700 font-semibold"
-                      : "text-gray-600 hover:bg-gray-50"
+                      ? "bg-blue-100 text-blue-700 font-semibold dark:bg-[#1FA8C9]/20 dark:text-[#67c5d8]"
+                      : "text-gray-600 hover:bg-gray-50 dark:text-slate-300 dark:hover:bg-white/5"
                   }`}
                 >
                   <UploadCloud className="w-4 h-4" />
@@ -618,11 +647,11 @@ function App() {
           </div>
 
           {/* Logout — fixed at bottom */}
-          <div className="px-4 py-4 border-t border-gray-100 flex-shrink-0">
+          <div className="px-4 py-4 border-t border-gray-100 dark:border-white/10 flex-shrink-0">
             <button
               onClick={handleLogout}
-              className="flex items-center gap-3 px-3 py-2 rounded-lg text-red-600
-                 hover:bg-red-50 transition text-sm font-medium w-full"
+              className="flex items-center gap-3 px-3 py-2 rounded-lg text-red-600 dark:text-red-400
+                 hover:bg-red-50 dark:hover:bg-red-500/10 transition text-sm font-medium w-full"
             >
               <LogOut className="w-4 h-4" />
               Logout
@@ -632,7 +661,7 @@ function App() {
       </nav>
 
       {/* Main Content */}
-      <main className="flex-1 overflow-y-auto p-2 bg-gray-100">
+      <main className="flex-1 overflow-y-auto p-2 bg-[var(--bg-page)]">
         <Routes>
           <Route path="/" element={<Navigate to="/dashboards" replace />} />
           <Route
@@ -701,7 +730,7 @@ function DashboardView({ dashboards, selectedId }) {
     <div className="w-full">
       {dashboards.length === 0 && (
         <div className="text-center py-12">
-          <p className="text-gray-500">Loading dashboards...</p>
+          <p className="text-gray-500 dark:text-slate-400">Loading dashboards...</p>
         </div>
       )}
 
@@ -729,7 +758,7 @@ function DashboardView({ dashboards, selectedId }) {
           {/* </div> */} 
 
           <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-2xl font-semibold text-gray-800">
+              <h2 className="text-2xl font-semibold text-gray-800 dark:text-slate-100">
                 {activeDashboard.title}
               </h2>
 
@@ -751,7 +780,7 @@ function DashboardView({ dashboards, selectedId }) {
               </div>
 
           {/* THE CAPTURE AREA */}
-          <div ref={dashboardRef} className="bg-white p-4 rounded-xl shadow-sm">
+          <div ref={dashboardRef} className="bg-[var(--dash-bg)] p-4 rounded-xl shadow-sm">
             {/*<SupersetChart 
                dashboardId={activeDashboard.id} 
                chartTitle={activeDashboard.title} 
@@ -770,7 +799,7 @@ function DashboardView({ dashboards, selectedId }) {
         </div>
       ) : (
         dashboards.length > 0 && (
-          <div className="text-center py-12 text-gray-500">
+          <div className="text-center py-12 text-gray-500 dark:text-slate-400">
             Please select a dashboard from the menu above.
           </div>
         )
