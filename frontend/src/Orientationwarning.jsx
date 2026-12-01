@@ -7,8 +7,12 @@ export default function OrientationWarning() {
 
   useEffect(() => {
     const check = () => {
-      const isSmall    = window.innerWidth < SMALL_SCREEN_WIDTH;
-      const isPortrait = window.innerHeight > window.innerWidth;
+      // Use the physical screen too, so a phone in "Desktop site" mode
+      // (wide layout viewport) is still detected as a phone.
+      const shortSide  = Math.min(window.screen?.width || Infinity, window.screen?.height || Infinity);
+      const isTouch    = window.matchMedia?.("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
+      const isSmall    = window.innerWidth < SMALL_SCREEN_WIDTH || (isTouch && shortSide < SMALL_SCREEN_WIDTH);
+      const isPortrait = window.matchMedia?.("(orientation: portrait)").matches ?? (window.innerHeight > window.innerWidth);
       setVisible(isSmall && isPortrait);
     };
 
@@ -82,7 +86,7 @@ const styles = {
     animation:      "owFadeIn 0.25s ease",
   },
   card: {
-    background:   "#1e2129",
+    background:   "var(--card)",
     border:       "1px solid rgba(31,168,201,0.35)",
     borderRadius: "16px",
     padding:      "32px 28px 28px",
@@ -107,13 +111,13 @@ const styles = {
   heading: {
     fontSize:     "17px",
     fontWeight:   "600",
-    color:        "#e2e8f0",
+    color:        "var(--t-hi)",
     margin:       "0 0 10px",
     letterSpacing: "-0.2px",
   },
   sub: {
     fontSize:   "13px",
-    color:      "#64748b",
+    color:      "var(--t-lo)",
     lineHeight: "1.6",
     margin:     0,
   },
