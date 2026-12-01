@@ -17,6 +17,17 @@
     
     <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
 
+    <script>
+      // Apply the saved theme before React loads (prevents a light flash in dark mode)
+      (function () {
+        try {
+          var t = localStorage.getItem("app_theme") === "dark" ? "dark" : "light";
+          document.documentElement.setAttribute("data-theme", t);
+          if (t === "dark") document.documentElement.classList.add("dark");
+        } catch (e) {}
+      })();
+    </script>
+
     <title>Login | Speegile Analytics</title>
   </head>
   <body>
