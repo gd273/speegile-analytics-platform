@@ -188,7 +188,7 @@ const UploadProgressPopup = () => {
       maxHeight:     420,
       display:       "flex",
       flexDirection: "column",
-      background:    "#1a1d26",
+      background:    "var(--panel)",
       border:        `1px solid ${
         isDone   ? "rgba(34,197,94,0.4)"   :
         isFailed ? "rgba(248,113,113,0.4)" :
@@ -197,14 +197,14 @@ const UploadProgressPopup = () => {
       borderRadius:  12,
       padding:       "16px 20px",
       zIndex:        9999,
-      boxShadow:     "0 8px 32px rgba(0,0,0,0.5)",
+      boxShadow:     "var(--pop-shadow)",
     }}>
 
       {/* ── Scrollbar style for error message ── */}
       <style>{`
         .error-scroll::-webkit-scrollbar { width: 4px; }
         .error-scroll::-webkit-scrollbar-track {
-          background: rgba(255,255,255,0.04); border-radius: 99px;
+          background: var(--line); border-radius: 99px;
         }
         .error-scroll::-webkit-scrollbar-thumb {
           background: rgba(248,113,113,0.4); border-radius: 99px;
@@ -236,7 +236,7 @@ const UploadProgressPopup = () => {
           style={{
             background: "none",
             border:     "none",
-            color:      "#64748b",
+            color:      "var(--t-lo)",
             cursor:     "pointer",
             fontSize:   16,
             lineHeight: 1,
@@ -249,7 +249,7 @@ const UploadProgressPopup = () => {
 
       {/* ── Status message ── */}
       <p style={{
-        color:        "#e2e8f0",
+        color:        "var(--t-hi)",
         fontSize:     13,
         marginBottom: 10,
         lineHeight:   1.5,
@@ -262,7 +262,7 @@ const UploadProgressPopup = () => {
       {/* ── Progress bar — hidden on Fail ── */}
       {!isFailed && (
         <div style={{
-          background:   "rgba(255,255,255,0.06)",
+          background:   "var(--line)",
           borderRadius: 99,
           height:       6,
           overflow:     "hidden",
@@ -287,7 +287,7 @@ const UploadProgressPopup = () => {
           justifyContent: "space-between",
           alignItems:     "center",
           fontSize:       10,
-          color:          "#475569",
+          color:          "var(--t-dim)",
           marginBottom:   10,
         }}>
           {/* Left: percent */}
@@ -299,7 +299,7 @@ const UploadProgressPopup = () => {
           </span>
 
           {/* Right: live timer OR total time when done */}
-          <span style={{ color: "#64748b" }}>
+          <span style={{ color: "var(--t-lo)" }}>
             {isDone && totalTime !== null
               ? `Completed in ${formatTime(totalTime)}`  // ← total time when done
               : isActive
@@ -336,7 +336,7 @@ const UploadProgressPopup = () => {
           {/* Timer for failed uploads */}
           {totalTime !== null && (
             <p style={{
-              color:        "#475569",
+              color:        "var(--t-dim)",
               fontSize:     10,
               marginBottom: 8,
             }}>
@@ -349,7 +349,7 @@ const UploadProgressPopup = () => {
       {/* Load ID (shown for pass) */}
       {isDone && (
         <p style={{
-          color:        "#374151",
+          color:        "var(--t-faint)",
           fontSize:     10,
           marginBottom: 10,
         }}>
