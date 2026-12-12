@@ -1,0 +1,2 @@
+-- 044 rollback: put back the refresh_all_mvs saved before 044 (it does not refresh mv_top_sales_vs_stock).
+-- Run:  psql -f db/backups/before_044/refresh_all_mvs.sql   (on localhost:5433 only)

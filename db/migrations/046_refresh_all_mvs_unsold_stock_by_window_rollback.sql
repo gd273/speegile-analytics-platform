@@ -1,0 +1,2 @@
+-- 046 rollback: put back the refresh_all_mvs saved before 046 (it does not refresh mv_unsold_stock_by_window).
+-- Run:  psql -f db/backups/before_046/refresh_all_mvs.sql   (on localhost:5433 only)

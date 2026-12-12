@@ -1,0 +1,1 @@
+-- Rollback of 055: not needed (a sequence value only affects the next generated key).

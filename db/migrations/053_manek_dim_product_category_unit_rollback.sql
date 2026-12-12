@@ -1,0 +1,7 @@
+-- Rollback of 053 = restore the three tables saved before it ran (db/backups/before_053/):
+--   manek_impex_fact_saleschallan_detail.sql, manek_impex_dim_product.sql, manek_impex_dim_category.sql
+-- (each file is a pg_dump of one table; restore in the order: dim_category, dim_product, fact_saleschallan_detail,
+--  after dropping the current copies; the dump restores the original product keys and fact product_key values).
+-- The structural part on its own would be:
+--   ALTER TABLE manek_impex.dim_product DROP CONSTRAINT fk_dim_product_unit;
+--   ALTER TABLE manek_impex.dim_product DROP COLUMN unit_key;

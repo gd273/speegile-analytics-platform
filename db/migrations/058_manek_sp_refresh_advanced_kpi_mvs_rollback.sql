@@ -1,0 +1,1 @@
+-- Rollback of 058: re-apply the previous definition saved in db/backups/customer_etl_fix/sp_refresh_advanced_kpi_mvs_old.sql

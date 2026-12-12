@@ -1,0 +1,2 @@
+-- 020_mv_monthly_age_vendors_by_store_rollback.sql
+DROP MATERIALIZED VIEW IF EXISTS shinde_shoes.mv_monthly_age_vendors_by_store;

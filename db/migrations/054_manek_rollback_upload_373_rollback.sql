@@ -1,0 +1,1 @@
+-- Rollback of 054: restore the two fact tables from db/backups/before_054/.

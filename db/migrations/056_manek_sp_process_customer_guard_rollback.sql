@@ -1,0 +1,1 @@
+-- Rollback of 056: re-apply the previous definition saved in db/backups/customer_etl_fix/sp_process_customer_old.sql

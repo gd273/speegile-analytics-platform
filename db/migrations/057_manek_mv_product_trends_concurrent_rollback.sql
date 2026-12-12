@@ -1,0 +1,1 @@
+-- Rollback of 057: recreate mv_product_trends from the schema dump in db/backups/customer_etl_fix/ (it has the old definition and the expression index ux_mv_product_trends).

@@ -1,0 +1,3 @@
+-- 041 rollback: put back the refresh_all_mvs saved before 041 (it does not refresh the 037-040 views).
+-- Run:  psql -f db/backups/before_041/refresh_all_mvs.sql   (on localhost:5433 only)
+-- Or drop 037-040 first (their rollback files), then run the file above.

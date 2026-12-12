@@ -1,0 +1,2 @@
+-- 060 is superseded by 061: the hidden CALL sp_post_load_refresh inside sp_process_data was removed and replaced by sp_upload_pipeline().
+-- (The hooked definition is kept in db/backups/customer_etl_fix/sp_process_data_new.sql for history. Do not apply it.)
