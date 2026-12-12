@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shinde Shoes Pipeline Changes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=Public+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column; each change is a block of Problem / Old / New / Code, grouped by layer (DB, Backend, Frontend). */
+:root {
+  --bg: #f6f7f8;
+  --paper: #ffffff;
+  --ink: #1b2328;
+  --muted: #5a666e;
+  --line: #dfe4e7;
+  --accent: #0f7d93;
+  --accent-soft: #e2f1f4;
+  --old: #a6462f;
+  --old-soft: #f8ebe7;
+  --new: #2d7a4f;
+  --new-soft: #e6f3ec;
+  --code-bg: #f1f3f4;
+  --font-display: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-body: "Public Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12171a; --paper: #182025; --ink: #e3e9ec; --muted: #9aa7ae; --line: #2a353b;
+    --accent: #4fc0d6; --accent-soft: #163038; --old: #e78a72; --old-soft: #33211c;
+    --new: #74c897; --new-soft: #17302a; --code-bg: #0f1417; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12171a; --paper: #182025; --ink: #e3e9ec; --muted: #9aa7ae; --line: #2a353b;
+  --accent: #4fc0d6; --accent-soft: #163038; --old: #e78a72; --old-soft: #33211c;
+  --new: #74c897; --new-soft: #17302a; --code-bg: #0f1417; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.6; }
+.wrap { max-width: 860px; margin: 0 auto; padding-inline: 18px; padding-block: 40px 72px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: 2.1rem; }
+h2 { font-size: 1.45rem; padding-top: 8px; }
+h3 { font-size: 1.12rem; }
+p { margin: 0; }
+.eyebrow { font-size: 0.74rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+header { display: grid; gap: 12px; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 22px; color: var(--muted); font-size: 0.88rem; }
+.meta b { color: var(--ink); font-weight: 600; }
+.lede { max-width: 68ch; }
+main { display: grid; gap: 40px; padding-top: 32px; }
+section { display: grid; gap: 18px; }
+.section-head { display: grid; gap: 6px; }
+.section-head p { color: var(--muted); max-width: 68ch; }
+.summary { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.summary th, .summary td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.summary th { font-size: 0.74rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: var(--code-bg); }
+.summary tr:last-child td { border-bottom: 0; }
+.layer { display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+.change { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 20px; display: grid; gap: 14px; min-width: 0; }
+.change-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.ref { font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); }
+.problem { max-width: 70ch; }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.side { border-radius: 8px; padding: 12px 14px; display: grid; gap: 4px; min-width: 0; }
+.side .label { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; }
+.side.old { background: var(--old-soft); }
+.side.old .label { color: var(--old); }
+.side.new { background: var(--new-soft); }
+.side.new .label { color: var(--new); }
+pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.55; }
+code { font-family: var(--font-mono); font-size: 0.86em; }
+p code, li code, td code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+.c { color: var(--muted); }
+.result { font-size: 0.9rem; color: var(--muted); }
+.result b { color: var(--new); }
+ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.note { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; color: var(--muted); max-width: 70ch; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .compare { grid-template-columns: 1fr; }
+  h1 { font-size: 1.7rem; }
+  .change { padding: 16px; }
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Change report · Speegile Analytics · Shinde Shoes</div>
+    <h1>Shinde Shoes upload &amp; dashboard pipeline: what changed</h1>
+    <p class="lede">The Shinde Shoes upload flow (Sales, Inventory and Purchase files) and the dashboards built on it were reworked between 30 Sep and 03 Oct 2026. This report lists every change across the database, backend and frontend: the problem, how it worked before, how it works now, and a short code sample.</p>
+    <div class="meta">
+      <span>Branch <b>feature-speegile-analytics</b></span>
+      <span>Commits <b>215a96c · 20afcd8 · 4e7e961 · 4663830</b></span>
+      <span>Migrations <b>db/migrations 006–018</b></span>
+    </div>
+  </header>
+
+  <main>
+    <section id="summary">
+      <div class="section-head">
+        <div class="eyebrow">At a glance</div>
+        <h2>All changes</h2>
+      </div>
+      <div class="table-scroll">
+        <table class="summary">
+          <thead><tr><th>#</th><th>Layer</th><th>Change</th><th>Fixes</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td><span class="layer">Database</span></td><td>SKU format check on every upload</td><td>Excel turning barcodes into <code>1.01E+11</code></td></tr>
+            <tr><td>2</td><td><span class="layer">Database</span></td><td>Purchase bill register</td><td>Same purchase file loaded twice</td></tr>
+            <tr><td>3</td><td><span class="layer">Database</span></td><td>Stock files are stock counts</td><td>Stock added on top instead of set</td></tr>
+            <tr><td>4</td><td><span class="layer">Database</span></td><td>Stock rebuilt from the movement ledger</td><td>Same-day overwrites, back-dated files</td></tr>
+            <tr><td>5</td><td><span class="layer">Database</span></td><td>Stock date from file name, store start date</td><td>Wrong dates inside stock files, negative stock</td></tr>
+            <tr><td>6</td><td><span class="layer">Database</span></td><td>Stock validation ignores file dates</td><td>Valid rows rejected for Excel date cells</td></tr>
+            <tr><td>7</td><td><span class="layer">Database</span></td><td>Procedure run log</td><td>No visibility into slow or failed steps</td></tr>
+            <tr><td>8</td><td><span class="layer">Database</span></td><td>Missing unique index restored</td><td>Refresh locking dashboards, upload stuck at 95%</td></tr>
+            <tr><td>9</td><td><span class="layer">Database</span></td><td>Dashboard refresh commits per view</td><td>13-view refresh hanging as one transaction</td></tr>
+            <tr><td>10</td><td><span class="layer">Database</span></td><td>Data clean-ups and production alignment</td><td>Corrupted loads, production schema mismatch</td></tr>
+            <tr><td>11</td><td><span class="layer">Backend</span></td><td>Step-by-step upload progress</td><td>Users thinking the upload had frozen</td></tr>
+            <tr><td>12</td><td><span class="layer">Backend</span></td><td>Database keepalives</td><td>Refresh dying silently when started by uploads</td></tr>
+            <tr><td>13</td><td><span class="layer">Backend</span></td><td>Superset token retry</td><td>"0 dashboards" after long uploads</td></tr>
+            <tr><td>14</td><td><span class="layer">Backend</span></td><td>Superset 6.1 colour rules</td><td>Big-number colours missing in production</td></tr>
+            <tr><td>15</td><td><span class="layer">Backend</span></td><td>Failed-run logging</td><td>Failed uploads leaving no trace</td></tr>
+            <tr><td>16</td><td><span class="layer">Frontend</span></td><td>All Superset comparison rules</td><td><code>≥</code>, <code>≠</code> and range rules never matching</td></tr>
+            <tr><td>17</td><td><span class="layer">Frontend</span></td><td>Final upload message from backend</td><td>Fixed text ignoring the real outcome</td></tr>
+            <tr><td>18</td><td><span class="layer">Repo</span></td><td>Secrets kept out of Git and AI tools</td><td><code>.env</code> and passwords at risk of being pushed</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===================== DATABASE ===================== -->
+    <section id="database">
+      <div class="section-head">
+        <div class="eyebrow">Layer 1</div>
+        <h2>Database (schema <code>shinde_shoes</code>)</h2>
+        <p>All changes are migration files in <code>db/migrations</code>, each with a rollback script. They were applied and tested on the local copy first, then on production.</p>
+      </div>
+
+      <article class="change">
+        <div class="change-head"><h3>1. SKU format check on every upload</h3><span class="ref">migration 010 · sp_check_sku_format</span></div>
+        <p class="problem">When a CSV is saved in Excel without formatting the SKU column as text, 12-digit barcodes become <code>1.01E+11</code>. Two files did this, and 2,250 purchase rows and 2,036 sale lines were posted to two fake products.</p>
+        <div class="compare">
+          <div class="side old"><span class="label">Old approach</span><p>Any SKU text was accepted. Unknown SKUs were created as new products, so <code>1.01E+11</code> became a product.</p></div>
+          <div class="side new"><span class="label">New approach</span><p>Sales, Purchase and Stock uploads are rejected if any SKU is not exactly 12 digits. The popup lists the file rows and says how to fix the file.</p></div>
+        </div>
+<pre><code>IF v_count &gt; 0 THEN
+    RAISE EXCEPTION '% file has % row(s) with an invalid SKU (for example "%") in row(s): %.
+      A SKU must be 12 digits -- in Excel, format the SKU column as Text and upload again.',
+      v_label, v_count, v_example, v_rows;
+END IF;   <span class="c">-- checked: btrim(sku) !~ '^[0-9]{12}$'</span></code></pre>
+      </article>
+
+      <article class="change">
+        <div class="change-head"><h3>2. Purchase bill register</h3><span class="ref">migration 010 · purchase_bill_register</span></div>
+        <p class="problem">The same purchase file was uploaded twice and passed both times, doubling purchased quantities and purchase totals.</p>
+        <div class="compare">
+          <div class="side old"><span class="label">Old approach</span><p>Each upload got a new load id, so the database treated repeated rows as new data. No duplicate check existed.</p></div>
+          <div class="side new"><span class="label">New approach</span><p>Every loaded bill is recorded once by Supplier + Bill No + Store (case and spaces ignored). A file containing any already-loaded bill is rejected, listing those bills.</p></div>
+        </div>
+<pre><code>CREATE UNIQUE INDEX ux_purchase_bill_register_bill
+    ON shinde_shoes.purchase_bill_register
+       (upper(btrim(COALESCE("Supplier", ''))), upper(btrim("BillNo")), upper(btrim("LocationName")));</code></pre>
+      </article>
+
+      <article class="change">
+        <div class="change-head"><h3>3. Stock files are stock counts</h3><span class="ref">migrations 007, 009 · sp_process_stock_load · stock_count_history</span></div>
+        <p class="problem">Stock files arrive weekly or monthly. Each upload added its quantities to the existing stock, so a second report doubled the stock.</p>
+        <div class="compare">
+          <div class="side old"><span class="label">Old approach</span><p>Each inventory row was a movement <em>added</em> to stock. Re-uploading or uploading a newer report increased stock again.</p></div>
+          <div class="side new"><span class="label">New approach</span><p>A stock file <em>sets</em> the stock of each product + store in it. Products not in the file keep their stock. Every count is saved in <code>stock_count_history</code> with the counted quantity, the expected quantity and the difference. The same file uploaded twice changes nothing.</p></div>
+        </div>
+<pre><code><span class="c">-- a product counted again for the same stock date replaces the old count</span>
+DELETE FROM shinde_shoes.stock_transaction
+WHERE transaction_id IN (SELECT transaction_id FROM _replaced_counts);
+INSERT INTO shinde_shoes.stock_transaction (..., movement_type, quantity, ...)
+SELECT ..., 'OPENING', c.counted_qty, ... FROM _stock_count c;   <span class="c">-- OPENING = stock count</span></code></pre>
+      </article>
+
+      <article class="change">
+        <div class="change-head"><h3>4. Stock balances rebuilt from the movement ledger</h3><span class="ref">migration 007 · sp_rebuild_stock_fact_master</span></div>
+        <p class="problem">Each file type updated the daily balance table with its own arithmetic. A sale and a purchase on the same day overwrote each other, and a back-dated file never corrected the later days.</p>
+        <div class="compare">
+          <div class="side old"><span class="label">Old approach</span><p>Each procedure computed "previous balance ± this file" and wrote it straight into <code>stock_fact_master</code>.</p></div>
+          <div class="side new"><span class="label">New approach</span><p>All movements go into <code>stock_transaction</code>. After every upload, the balances for the affected products are recalculated from it: latest count + purchases − sales after it. Current stock per store is available in the view <code>v_stock_current</code>.</p></div>
+        </div>
+<pre><code><span class="c">-- each count starts a new segment; the running total restarts there</span>
+SUM(CASE WHEN s.has_count THEN s.counted ELSE s.purchased - s.sold END) OVER (
+    PARTITION BY s."SKUKey", s."LocationKey", s.segment_no ORDER BY s.day
+) AS end_of_day_qty</code></pre>
+      </article>
+
+      <article class="change">
+        <div class="change-head"><h3>5. Stock date from the file name; each store starts at its first count</h3><span class="ref">migration 013 · v_stock_effective_transaction</span></div>
+        <p class="problem">The dates inside stock files are not reliable, and the upload date is wrong when a file is uploaded days after the count. Stores without a stock file went negative with every sale.</p>
+        <div class="compare">
+          <div class="side old"><span class="label">Old approach</span><p>The stock date came from <code>BillDate + StockDays</code> inside the file. Every sale and purchase counted for stock, even before a store's first count.</p></div>
+          <div class="side new"><span class="label">New approach</span><p>The stock date is read from the file name, e.g. <code>shindeshoes_inventory_16-09-2026.xlsx</code> (closing stock of that day). Invalid or future dates are rejected. Each store's stock starts at its first count; earlier sales and purchases stay in reports but don't change stock.</p></div>
+        </div>
+<pre><code>CREATE VIEW shinde_shoes.v_stock_effective_transaction AS
+WITH store_start AS (
+    SELECT "LocationKey", MIN(transaction_date) AS first_count_date
+    FROM shinde_shoes.stock_transaction WHERE movement_type = 'OPENING' GROUP BY "LocationKey"
+)
+SELECT t.* FROM shinde_shoes.stock_transaction t
+JOIN store_start s ON s."LocationKey" = t."LocationKey"
+WHERE t.movement_type = 'OPENING' OR t.transaction_date &gt; s.first_count_date;</code></pre>
+      </article>
+
+      <article class="change">
+        <div class="change-head"><h3>6. Stock validation ignores file dates</h3><span class="ref">migration 011 · sp_validate_stock_load · fn_try_parse_stock_date</span></div>
+        <p class="problem">A stock row was rejected if its BillDate or Expiry was not DD-MM-YYYY. With BillDate as a real Excel date cell, 3,651 of 3,717 rows would have been rejected, although those dates are no longer used.</p>
+        <div class="compare">
+          <div class="side old"><span class="label">Old approach</span><p>Rows with an unreadable BillDate or Expiry went to <code>validation_error</code> and their stock was not updated.</p></div>
+          <div class="side new"><span class="label">New approach</span><p>The two date checks are removed. Dates are still stored when readable (including Excel's <code>2026-09-07 00:00:00</code>), and left empty otherwise; the row still loads.</p></div>
+        </div>
+<pre><code>IF v ~ '^\d{4}-\d{1,2}-\d{1,2}' THEN      <span class="c">-- Excel date cell read as text</span>
+    RETURN to_date(substring(v FROM '^\d{4}-\d{1,2}-\d{1,2}'), 'YYYY-MM-DD');
+END IF;
+RETURN to_date(replace(v, '/', '-'), 'DD-MM-YYYY');
+EXCEPTION WHEN others THEN RETURN NULL;   <span class="c">-- unreadable: stored empty, row kept</span></code></pre>
+      </article>
+
+      <article class="change">
+        <div class="change-head"><h3>7. Procedure run log</h3><span class="ref">migrations 015, 016 · shinde_shoes.proc_run_log</span></div>
+        <p class="problem">There was no record of how long each upload step took or which step failed.</p>
+        <div class="compare">
+          <div class="side old"><span class="label">Old approach</span><p>Only the overall upload status in <code>load_master</code>.</p></div>
+          <div class="side new"><span class="label">New approach</span><p>The 10 heavy procedures write one row per run: start, end, duration, status, load id, the calling procedure and a few counts. Failed uploads get a FAILED row naming the procedure that raised the error.</p></div>
+        </div>
+<pre><code>SELECT run_id, parent_run_id, proc_name, status, duration_sec, details
+FROM shinde_shoes.proc_run_log WHERE load_id = 1038 ORDER BY run_id;
+<span class="c">-- sp_load_sales_set 15.1 s · sp_process_upload 2.2 s · refresh_all_mvs 385 s</span></code></pre>
+      </article>
+
+      <article class="change">
+        <div class="change-head"><h3>8. Missing unique index restored</h3><span class="ref">migration 017</span></div>
+        <p class="problem">Uploads stuck at 95% while dashboards showed "Loading Dashboard". One dashboard view had lost its unique index.</p>
+        <div class="compare">
+          <div class="side old"><span class="label">Old approach</span><p>Without the index, <code>mv_monthly_product_sales_trend</code> was refreshed with an exclusive lock: the refresh waited for dashboard queries, and dashboard queries waited for the refresh.</p></div>
+          <div class="side new"><span class="label">New approach</span><p>The unique index is back, so all 13 views refresh concurrently and dashboards stay readable during a refresh.</p></div>
+        </div>
+<pre><code>CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS ux_mv_monthly_product_sales_trend
+    ON shinde_shoes.mv_monthly_product_sales_trend
+       (month_start_date, location_name, brand_name, subcategory_name,
+        category_name, product_code, prod_description);</code></pre>
+      </article>
+
+      <article class="change">
+        <div class="change-head"><h3>9. Dashboard refresh commits after each view</h3><span class="ref">migration 018 · refresh_all_mvs()</span></div>
+        <p class="problem">The full refresh hung on the small production database, while refreshing the views one by one worked.</p>
+        <div class="compare">
+          <div class="side old"><span class="label">Old approach</span><p>All 13 views refreshed in one transaction. Nothing was saved, and no lock or memory released, until the last view; progress was invisible.</p></div>
+          <div class="side new"><span class="label">New approach</span><p>Each view is refreshed and committed on its own. <code>log_refresh</code> shows live progress; a view waiting over 2 minutes for a lock fails with a clear error; views already refreshed are kept if one fails. Same name and call.</p></div>
+        </div>
+<pre><code>FOREACH v_view IN ARRAY v_views LOOP
+    PERFORM set_config('lock_timeout', '120s', true);
+    EXECUTE format('REFRESH MATERIALIZED VIEW CONCURRENTLY shinde_shoes.%I', v_view);
+    UPDATE shinde_shoes.log_refresh SET mv_refreshed_count = cardinality(v_done) ...;
+    COMMIT;   <span class="c">-- this view is done: its locks and memory are released</span>
+END LOOP;</code></pre>
+      </article>
+
+      <article class="change">
+        <div class="change-head"><h3>10. Data clean-ups and production alignment</h3><span class="ref">migrations 006, 008, 012, 014 · db/production</span></div>
+        <p class="problem">Corrupted loads had to be removed, and the production database lacked columns and objects the new code expects.</p>
+        <ul>
+          <li><b>006</b> removed purchase load 317 (all SKUs read as <code>1.01E+11</code>).</li>
+          <li><b>008</b> removed all sales from 21-Aug-2026 so they could be re-uploaded with correct SKUs.</li>
+          <li><b>012, 014</b> reset stock and purchase data, and removed a misnamed purchase load, before re-uploading.</li>
+          <li><b>Production:</b> <code>shinde_shoes</code> restored from the verified local copy; <code>public.load_master</code> got <code>finished_at</code>, <code>stage_times</code> and <code>row_count</code>; read-only check scripts are in <code>db/production</code>.</li>
+        </ul>
+<pre><code>ALTER TABLE public.load_master
+    ADD COLUMN IF NOT EXISTS finished_at timestamp,
+    ADD COLUMN IF NOT EXISTS stage_times jsonb NOT NULL DEFAULT '{}'::jsonb,
+    ADD COLUMN IF NOT EXISTS row_count   integer;</code></pre>
+      </article>
+    </section>
+
+    <!-- ===================== BACKEND ===================== -->
+    <section id="backend">
+      <div class="section-head">
+        <div class="eyebrow">Layer 2</div>
+        <h2>Backend (<code>app.py</code>, <code>tenants_handler.py</code>)</h2>
+      </div>
+
+      <article class="change">
+        <div class="change-head"><h3>11. Step-by-step upload progress</h3><span class="ref">UPLOAD_STEPS · progress=update_status</span></div>
+        <p class="problem">The popup showed a few general messages and sat at 95% for 5–7 minutes during the dashboard refresh, so users thought the upload had frozen.</p>
+        <div class="compare">
+          <div class="side old"><span class="label">Old approach</span><p>Six fixed statuses; 95% for the whole refresh.</p></div>
+          <div class="side new"><span class="label">New approach</span><p>The upload handlers report each real step as it starts. During the refresh the bar moves from 80% to 99% as views finish (read from <code>log_refresh</code>). The final message asks the user to refresh the page.</p></div>
+        </div>
+<pre><code>UPLOAD_STEPS = {
+    "Reading":    (10,  "Reading the file..."),
+    "LoadingRows":(35,  "Loading the file rows..."),
+    "Saving":     (78,  "Saving everything to the database..."),
+    "Refreshing": (80,  "Data saved. Refreshing dashboards..."),
+    "Pass":       (100, "Upload complete. Please refresh the page to see the updated dashboards."),
+}</code></pre>
+      </article>
+
+      <article class="change">
+        <div class="change-head"><h3>12. Database keepalives</h3><span class="ref">create_engine(...)</span></div>
+        <p class="problem">The refresh finished from pgAdmin but got stuck when the upload code started it. The connection was silent for minutes, and Render's network cut it; the database stopped the refresh and the backend waited forever.</p>
+        <div class="compare">
+          <div class="side old"><span class="label">Old approach</span><p><code>create_engine(DATABASE_URL)</code> with default settings: no keepalives, dropped connections reused.</p></div>
+          <div class="side new"><span class="label">New approach</span><p>TCP keepalives every 30 seconds keep long queries alive; each pooled connection is checked before use and replaced after 5 minutes.</p></div>
+        </div>
+<pre><code>engine = create_engine(
+    DATABASE_URL, pool_pre_ping=True, pool_recycle=300,
+    connect_args={"keepalives": 1, "keepalives_idle": 30,
+                  "keepalives_interval": 10, "keepalives_count": 5},
+)</code></pre>
+      </article>
+
+      <article class="change">
+        <div class="change-head"><h3>13. Superset token retry</h3><span class="ref">superset_request()</span></div>
+        <p class="problem">After a long upload the app showed no dashboards until the backend restarted. Superset stopped accepting the login token the backend had kept for up to 55 minutes.</p>
+        <div class="compare">
+          <div class="side old"><span class="label">Old approach</span><p>The cached token was reused without checking. Any Superset error silently became "0 dashboards".</p></div>
+          <div class="side new"><span class="label">New approach</span><p>All Superset calls go through one helper: on a 401 it logs in again and retries once. Other failures are logged with status code and message.</p></div>
+        </div>
+<pre><code>resp = SUPERSET_HTTP.request(method, f"{SUPERSET_URL}{path}", headers=headers, **kwargs)
+if resp.status_code == 401:
+    fresh = get_superset_access_token(force_refresh=True)
+    if fresh:
+        headers["Authorization"] = f"Bearer {fresh}"
+        resp = SUPERSET_HTTP.request(method, f"{SUPERSET_URL}{path}", headers=headers, **kwargs)</code></pre>
+      </article>
+
+      <article class="change">
+        <div class="change-head"><h3>14. Superset 6.1 colour rules for big-number charts</h3><span class="ref">resolve_color() · get_dashboard_charts</span></div>
+        <p class="problem">Big-number cards showed conditional colours locally (Superset 6.0) but stayed blue in production (Superset 6.1).</p>
+        <div class="compare">
+          <div class="side old"><span class="label">Old approach</span><p>A fixed list of colour names. Any other name dropped the rule. Superset's <code>≥ ≤ = ≠</code> were passed on unchanged.</p></div>
+          <div class="side new"><span class="label">New approach</span><p>Any theme colour is resolved by family (success → green, error → red, warning → yellow), whatever the suffix, including colour objects. Comparators are converted to <code>&gt;= &lt;= == !=</code>.</p></div>
+        </div>
+<pre><code>token = s.lower()                               <span class="c"># e.g. "colorsuccessbg"</span>
+if token.startswith("color"):
+    token = token[len("color"):]                 <span class="c"># "successbg"</span>
+    for suffix in THEME_TOKEN_SUFFIXES:          <span class="c"># bg, text, border, hover ...</span>
+        if token.endswith(suffix): token = token[: -len(suffix)]; break
+    if token in THEME_FAMILY_COLORS: return THEME_FAMILY_COLORS[token]   <span class="c"># "success" → green</span>
+operator = {"≥": "&gt;=", "≤": "&lt;=", "=": "==", "≠": "!="}.get(operator, operator)</code></pre>
+      </article>
+
+      <article class="change">
+        <div class="change-head"><h3>15. Failed-run logging</h3><span class="ref">_log_failed_run()</span></div>
+        <p class="problem">A failed upload rolled back everything, including its log rows, so nothing showed which step failed.</p>
+        <div class="compare">
+          <div class="side old"><span class="label">Old approach</span><p>Only the error message in <code>load_errors</code>.</p></div>
+          <div class="side new"><span class="label">New approach</span><p>After the rollback, the backend writes one FAILED row in the tenant's <code>proc_run_log</code>, with the procedure name taken from the database error and the time until failure.</p></div>
+        </div>
+<pre><code>match = re.search(r'function ([\w."]+)\(', context)        <span class="c"># innermost procedure in the error</span>
+proc  = match.group(1).rpartition(".")[2] if match else "upload"
+INSERT INTO "{tenant_schema}".proc_run_log (proc_name, load_id, status, ...) VALUES (..., 'FAILED', ...)</code></pre>
+      </article>
+    </section>
+
+    <!-- ===================== FRONTEND ===================== -->
+    <section id="frontend">
+      <div class="section-head">
+        <div class="eyebrow">Layer 3</div>
+        <h2>Frontend (React)</h2>
+      </div>
+
+      <article class="change">
+        <div class="change-head"><h3>16. All Superset comparison rules on big-number cards</h3><span class="ref">ChartCard.jsx</span></div>
+        <p class="problem">Rules such as "≥ 0 → green", "≠ 0" or "between 0 and 10" never matched.</p>
+        <div class="compare">
+          <div class="side old"><span class="label">Old approach</span><p>Only <code>&gt;</code>, <code>&gt;=</code>, <code>&lt;</code>, <code>&lt;=</code> and <code>==</code> were checked.</p></div>
+          <div class="side new"><span class="label">New approach</span><p>Every Superset comparator is supported, including <code>!=</code> and the four range types using both limits. The first matching rule sets the colour.</p></div>
+        </div>
+<pre><code>const matches = {
+  "&gt;": n &gt; target,   "&gt;=": n &gt;= target,  "&lt;": n &lt; target,  "&lt;=": n &lt;= target,
+  "==": n === target, "!=": n !== target,
+  "&lt;x&lt;": n &gt; left &amp;&amp; n &lt; right,   "≤x≤": n &gt;= left &amp;&amp; n &lt;= right,
+  "≤x&lt;": n &gt;= left &amp;&amp; n &lt; right,  "&lt;x≤": n &gt; left &amp;&amp; n &lt;= right,
+}[op];
+if (matches) return rule.color;</code></pre>
+      </article>
+
+      <article class="change">
+        <div class="change-head"><h3>17. Final upload message from the backend</h3><span class="ref">UploadProgressPopup.jsx</span></div>
+        <p class="problem">On completion the popup always showed a fixed text, regardless of what the backend reported.</p>
+        <div class="compare">
+          <div class="side old"><span class="label">Old approach</span><p>Hard-coded "Data uploaded! Your dashboards are ready."</p></div>
+          <div class="side new"><span class="label">New approach</span><p>Shows the backend's final message, with the same text as a fallback.</p></div>
+        </div>
+<pre><code>{isDone
+  ? popupStatus.message || "Upload complete. Please refresh the page to see the updated dashboards."
+  : popupStatus.message}</code></pre>
+      </article>
+    </section>
+
+    <!-- ===================== REPO ===================== -->
+    <section id="repo">
+      <div class="section-head">
+        <div class="eyebrow">Repository</div>
+        <h2>Repository hygiene</h2>
+      </div>
+
+      <article class="change">
+        <div class="change-head"><h3>18. Secrets kept out of Git and AI tools</h3><span class="ref">.gitignore · .claude/settings.json</span></div>
+        <p class="problem">The last line of <code>.gitignore</code> was broken, and a local test script with login passwords and business data exports were not ignored. The repository is public.</p>
+        <div class="compare">
+          <div class="side old"><span class="label">Old approach</span><p>Only <code>.env</code> and <code>*.env</code> ignored; <code>backend/node_modules</code> not ignored because of the broken line.</p></div>
+          <div class="side new"><span class="label">New approach</span><p>Every <code>.env</code> variant, <code>backend/test.py</code>, <code>backend/*.xlsx</code>, <code>backend/node_modules</code> and the local <code>.claude/</code> folder are ignored. Claude Code is denied reading <code>.env</code> files and the test script.</p></div>
+        </div>
+<pre><code>.env
+*.env
+.env.*
+**/.env
+backend/node_modules/
+backend/*.xlsx
+backend/test.py
+.claude/</code></pre>
+      </article>
+
+      <p class="note">The previous state of the branch, before the 30 Sep force-push, is kept in the branch <code>backup-before-force-push-2026-09-30</code>. The Superset token retry (change 13) was restored from it.</p>
+    </section>
+  </main>
+</div>
+</body>
+</html>

@@ -1,64 +1,59 @@
+# Render Deployment
+
+_Updated 03 Oct 2026, from `render.yaml` and the Render dashboard._
+
 ```mermaid
 graph TB
-    subgraph "GitHub Repository"
-        REPO[speegile-analytics-platform<br/>Main Branch]
+    subgraph GH["GitHub · gd273/speegile-analytics-platform"]
+        BRANCH["branch: feature-speegile-analytics"]
     end
-    
-    subgraph "Render - Oregon Region"
-        subgraph "Auto-Deploy Triggers"
-            FRONTEND_TRIGGER[Frontend Service<br/>✓ Auto-deploy on commit]
-            BACKEND_TRIGGER[Backend Service<br/>✓ Auto-deploy on commit]
-            SUPERSET_TRIGGER[Superset Service<br/>✓ Auto-deploy on commit]
+
+    subgraph RENDER["Render"]
+        subgraph PUBLIC_SVC["Public"]
+            GATEWAY["gateway<br/>web service · Nginx<br/>plan: starter"]
         end
-        
-        subgraph "Running Services"
-            FRONTEND_SVC[frontend<br/>Docker: Node 18 + Nginx<br/>Port: 80<br/>Plan: Starter]
-            BACKEND_SVC[backend<br/>Docker: Python 3.11<br/>Port: 5000<br/>Plan: Starter<br/>Workers: 3]
-            SUPERSET_SVC[superset<br/>Docker: apache/superset:latest<br/>Port: 8088<br/>Plan: Starter<br/>Workers: 1]
+        subgraph PRIVATE_SVC["Private services (pserv)"]
+            FRONTEND["frontend<br/>Docker · React build<br/>plan: starter"]
+            BACKEND["backend<br/>Docker · Python 3.11<br/>Gunicorn 2 workers x 4 threads<br/>timeout 600 s · plan: starter"]
+            SUPERSET["superset<br/>Docker · Superset 6.1<br/>superset-init.sh · port 8088"]
         end
-        
-        subgraph "Managed Databases"
-            CLIENT_DB[(client-analytics-db<br/>PostgreSQL 18<br/>Plan: Basic 256MB<br/>Disk: 15GB<br/>IP: 0.0.0.0/0)]
-            SUPERSET_DB[(superset-metastore-db<br/>PostgreSQL 18<br/>Plan: Basic 256MB<br/>Disk: 15GB<br/>IP: 0.0.0.0/0)]
-        end
-        
-        subgraph "Cache"
-            REDIS_SVC[(redis<br/>KeyValue Store<br/>Plan: Free<br/>Policy: allkeys-lru)]
+        subgraph STORES["Data stores"]
+            PG[("shared-postgres<br/>PostgreSQL 18<br/>0.1 CPU · 256 MB RAM<br/>client data + Superset metadata")]
+            REDIS[("shared-redis<br/>Key Value · plan: free")]
         end
     end
-    
-    subgraph "External Services"
-        S3[AWS S3<br/>client-analytics-data-storage<br/>Region: us-east-1]
-    end
-    
-    REPO -->|Git Push| FRONTEND_TRIGGER
-    REPO -->|Git Push| BACKEND_TRIGGER
-    REPO -->|Git Push| SUPERSET_TRIGGER
-    
-    FRONTEND_TRIGGER -->|Build & Deploy| FRONTEND_SVC
-    BACKEND_TRIGGER -->|Build & Deploy| BACKEND_SVC
-    SUPERSET_TRIGGER -->|Build & Deploy| SUPERSET_SVC
-    
-    BACKEND_SVC -->|SQLAlchemy| CLIENT_DB
-    BACKEND_SVC -->|Flask-Session| REDIS_SVC
-    BACKEND_SVC -->|boto3| S3
-    
-    SUPERSET_SVC -->|SQLAlchemy| SUPERSET_DB
-    SUPERSET_SVC -->|Query Data| CLIENT_DB
-    SUPERSET_SVC -->|Cache| REDIS_SVC
-    
-    FRONTEND_SVC -->|API Calls| BACKEND_SVC
-    FRONTEND_SVC -->|Embed Dashboards| SUPERSET_SVC
-    
-    style REPO fill:#60A5FA
-    style FRONTEND_TRIGGER fill:#34D399
-    style BACKEND_TRIGGER fill:#34D399
-    style SUPERSET_TRIGGER fill:#34D399
-    style FRONTEND_SVC fill:#10B981
-    style BACKEND_SVC fill:#F59E0B
-    style SUPERSET_SVC fill:#EF4444
-    style CLIENT_DB fill:#8B5CF6
-    style SUPERSET_DB fill:#8B5CF6
-    style REDIS_SVC fill:#EC4899
-    style S3 fill:#3B82F6
+
+    BRANCH -->|"push → deploy (if Auto-Deploy on)"| GATEWAY
+    BRANCH --> FRONTEND
+    BRANCH --> BACKEND
+    BRANCH --> SUPERSET
+
+    GATEWAY -->|"/"| FRONTEND
+    GATEWAY -->|"/api/*"| BACKEND
+    GATEWAY -->|"/superset/*"| SUPERSET
+
+    BACKEND -->|"SQLAlchemy · keepalives,<br/>pre-ping, recycle 300 s"| PG
+    BACKEND -->|"Flask-Session, locks, cache"| REDIS
+    BACKEND -->|REST API| SUPERSET
+    SUPERSET -->|"SQLALCHEMY_DATABASE_URI"| PG
+    SUPERSET -->|"CACHE_CONFIG (24 h)"| REDIS
+
+    style BRANCH fill:#60A5FA
+    style GATEWAY fill:#34D399
+    style FRONTEND fill:#10B981
+    style BACKEND fill:#F59E0B
+    style SUPERSET fill:#EF4444
+    style PG fill:#8B5CF6
+    style REDIS fill:#EC4899
 ```
+
+## Deploying a change
+
+1. Push to `feature-speegile-analytics`. Services with Auto-Deploy on rebuild automatically; otherwise use **Manual Deploy → Deploy latest commit**.
+2. Database changes are **not** deployed by Render. Apply new files from `db/migrations` to production yourself (pgAdmin), after testing on the local copy.
+3. Restarting `backend` or `superset` keeps all data: Superset stores dashboards in Postgres, not in its container.
+
+## Known limits
+
+- `shared-postgres` (0.1 CPU / 256 MB) makes the dashboard refresh take 5–7 minutes and spill to disk. Recommended: 0.5 CPU / 1 GB.
+- Don't change `SUPERSET_SECRET_KEY`: Superset uses it to decrypt saved database connections.

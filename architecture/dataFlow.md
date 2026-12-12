@@ -1,36 +1,39 @@
+# Data Flow
+
+_Updated 03 Oct 2026._
+
 ```mermaid
 flowchart TD
-    START([User Accesses Platform])
-    
-    START --> LOGIN{Authenticated?}
-    LOGIN -->|No| AUTH[Login Flow:<br/>POST /login<br/>Validate credentials<br/>Create Redis session]
-    AUTH --> LOGGED_IN
-    LOGIN -->|Yes| LOGGED_IN[User Dashboard]
-    
-    LOGGED_IN --> ACTION{User Action}
-    
-    ACTION -->|View Dashboards| DASH_FLOW[Dashboard Flow:<br/>1. GET /dashboards<br/>2. Filter by roles<br/>3. GET /guest-token<br/>4. Embed with SDK]
-    DASH_FLOW --> DISPLAY[Display Dashboard]
-    
-    ACTION -->|Upload Data| UPLOAD_FLOW[Upload Flow:<br/>1. POST /upload-excel<br/>2. Validate & Parse<br/>3. Archive to S3<br/>4. Save to tenant schema<br/>5. Update load_master]
-    UPLOAD_FLOW --> SUCCESS{Success?}
-    SUCCESS -->|Yes| DATA_READY[Data Available<br/>for Dashboards]
-    SUCCESS -->|No| ERROR_LOG[Log to load_errors<br/>Show error to user]
-    
-    DATA_READY --> SUPERSET_QUERY[Superset queries<br/>tenant schema tables<br/>to render charts]
-    SUPERSET_QUERY --> DISPLAY
-    
+    START([User opens the platform])
+    START --> LOGIN{Logged in?}
+    LOGIN -->|No| AUTH["Login<br/>POST /api/login<br/>session stored in Redis"]
+    AUTH --> HOME
+    LOGIN -->|Yes| HOME["Dashboards page"]
+
+    HOME --> ACTION{User action}
+
+    ACTION -->|View dashboards| DASH["Dashboard flow<br/>1. GET /api/dashboards<br/>2. Chart definitions via backend<br/>3. Chart data via backend<br/>4. Drawn with ECharts"]
+    DASH --> DISPLAY["Dashboard shown"]
+
+    ACTION -->|Upload a file| UPLOAD["Upload flow<br/>POST /api/upload-excel<br/>file type from file name prefix<br/>background thread"]
+    UPLOAD --> CHECKS{"Checks passed?<br/>SKU format, dates,<br/>duplicate bills"}
+    CHECKS -->|No| ERR["Upload rejected<br/>load_errors + proc_run_log<br/>message shown in popup"]
+    CHECKS -->|Yes| SAVE["Data saved in one transaction<br/>facts, stock movements,<br/>stock balances"]
+    SAVE --> REFRESH["Dashboard views refreshed<br/>one view at a time<br/>progress in log_refresh"]
+    REFRESH --> CLEAR["Superset chart cache cleared"]
+    CLEAR --> READY["Status Pass:<br/>'refresh the page to see<br/>the updated dashboards'"]
+
+    READY --> DASH
     DISPLAY --> ACTION
-    ERROR_LOG --> ACTION
-    
+    ERR --> ACTION
+
     style START fill:#60A5FA
-    style LOGIN fill:#34D399
     style AUTH fill:#FBBF24
-    style LOGGED_IN fill:#F87171
-    style ACTION fill:#FB923C
-    style DASH_FLOW fill:#A78BFA
-    style UPLOAD_FLOW fill:#EC4899
-    style DISPLAY fill:#10B981
-    style DATA_READY fill:#8B5CF6
-    style ERROR_LOG fill:#EF4444
-```mermaid
+    style DASH fill:#A78BFA
+    style UPLOAD fill:#EC4899
+    style CHECKS fill:#FB923C
+    style SAVE fill:#34D399
+    style REFRESH fill:#34D399
+    style READY fill:#10B981
+    style ERR fill:#EF4444
+```

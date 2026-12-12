@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upload to DB Flow</title>
+<style>
+  :root { --bg:#fff; --fg:#1d2733; --muted:#5b6776; --card:#f5f7fa; --line:#d8dee6; --accent:#2557d6; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14181f; --fg:#e6eaf0; --muted:#9aa5b4; --card:#1c222b; --line:#2e3744; --accent:#6f9bff; }
+  }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 system-ui, Segoe UI, sans-serif; }
+  main { max-width:1000px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { margin:0 0 4px; }
+  h2 { margin-top:40px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  .sub, .note { color:var(--muted); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px; overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th, td { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--card); }
+  code { background:var(--card); padding:1px 5px; border-radius:4px; font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Upload to DB Flow</h1>
+<p class="sub">Shinde Shoes tenant (schema <code>shinde_shoes</code>). What happens to each file from upload to dashboard. Source: architecture/uploadExcelFlow.md and the stored procedures in db/.</p>
+
+<h2>1. Common path (all file types)</h2>
+<div class="card"><pre class="mermaid">
+flowchart TD
+    A[User picks .xlsx/.csv] --> B[POST /api/upload-excel]
+    B --> C{Logged in? xlsx/csv? max 100 MB?}
+    C -- no --> X[Error returned]
+    C -- yes --> D[Redis lock per tenant, 10 min]
+    D --> E{File-name prefix in public.tenants}
+    E -->|shindeshoes_sale| S[Sales]
+    E -->|shindeshoes_inventory| T[Stock]
+    E -->|shindeshoes_purchase| P[Purchase]
+    S --> F
+    T --> F
+    P --> F
+    F[INSERT load_master, status Queued, returns load_id] --> G[202 Accepted + background thread]
+    G --> H[Frontend polls /upload-status/load_id every 3 s]
+    G --> I[Read file with pandas, keep known columns]
+    I --> J[[One DB transaction]]
+    J --> K[COMMIT, status Refreshing]
+    K --> L[refresh_all_mvs: commit after each view]
+    L --> M[Clear Superset and chart cache]
+    M --> N[Status Pass, release lock]
+    J -. any error .-> R[ROLLBACK everything]
+    R --> R2[load_errors + FAILED row in proc_run_log, status Fail]
+</pre></div>
+
+<h2>2. Sales file</h2>
+<div class="card"><pre class="mermaid">
+flowchart TD
+    A[Sales file rows] --> B{Bill dates newer than each store's last date?}
+    B -- no --> F1[Fail: upload in date order]
+    B -- yes --> C["stg-1: raw file rows"]
+    C --> D["CALL sp_load_sales_set()"]
+    D --> D1[sp_check_sku_format]
+    D1 --> D2[Duplicate bill check and new BillNo mapping per store]
+    D2 --> D3["stg-2: cleaned rows with processing order"]
+    D3 --> DIM
+    subgraph DIM[Dimensions: insert only new values]
+        direction LR
+        d1[DimBrand] --> d2[DimCategory] --> d3[DimSubCategory] --> d4[DimProductCode]
+        d4 --> d5[DimColour] --> d6[DimSize] --> d7[DimSupplier] --> d8[DimProduct = SKU]
+        d8 --> d9[DimCustomer] --> d10[DimLocation] --> d11[DimSalesPerson]
+    end
+    DIM --> FM["FactSalesMaster: one row per bill"]
+    FM --> FD["FactSalesDetail: one row per bill line"]
+    FD --> UP[UPDATE FactSalesMaster totals]
+    UP --> DT["refresh_dimdate_offsets(max date)"]
+    DT --> OK[COMMIT]
+</pre></div>
+<p class="note">Fact tables use surrogate keys from the dimensions. Sales files must be uploaded in date order per store.</p>
+
+<h2>3. Stock (inventory) file</h2>
+<div class="card"><pre class="mermaid">
+flowchart TD
+    A[Stock file] --> B[stg_stock_1: file rows]
+    B --> C["CALL sp_process_upload(load_id, 'inventory')"]
+    C --> D{File name has valid date? Not in future? Newer than last stock file?}
+    D -- no --> F[Reject: File rejected ...]
+    D -- yes --> E[sp_check_sku_format]
+    E --> V[sp_validate_stock_load]
+    V --> W[sp_process_stock_load]
+    W --> W1[Create missing SKUs in DimProduct]
+    W1 --> W2[Sum duplicate SKU+store rows]
+    W2 --> H[Write old qty to stock_count_history]
+    H --> O["OVERWRITE stock_fact_master qty and date, only for SKU+store in the file"]
+    O --> L[Save date in upload_file_date]
+    L --> OK[COMMIT]
+</pre></div>
+<p class="note">Stock is the only file that changes quantities. Products not in the file keep their old quantity. <code>v_stock_current</code> reads the result.</p>
+
+<h2>4. Purchase file</h2>
+<div class="card"><pre class="mermaid">
+flowchart TD
+    A[Purchase file] --> B[stg_purchase_1: file rows]
+    B --> C["CALL sp_process_upload(load_id, 'purchase')"]
+    C --> D{File-name date valid and newer than last purchase file?}
+    D -- no --> F[Reject]
+    D -- yes --> E[sp_check_sku_format]
+    E --> G[sp_check_purchase_duplicates]
+    G --> V[sp_validate_purchase_load]
+    V --> P[sp_process_purchase_load]
+    P --> P1[Create missing SKUs in DimProduct]
+    P1 --> P2["purchase_fact_detail: one row per bill line, by bill date"]
+    P2 --> P3[purchase_bill_register: bill-level record]
+    P3 --> L[Save date in upload_file_date]
+    L --> OK[COMMIT]
+</pre></div>
+<p class="note">Purchases do not change stock. <code>v_purchase_daily</code> summarises them by date, product code, store and supplier.</p>
+
+<h2>5. After COMMIT: dashboards</h2>
+<div class="card"><pre class="mermaid">
+flowchart LR
+    A[Committed fact tables] --> R["refresh_all_mvs()"]
+    R --> M1[Sales MVs]
+    R --> M2[Age and vendor MVs]
+    R --> M3[mv_product_sales_stock_window]
+    R --> M4[mv_product_sales_stock_long]
+    R --> M5[mv_stock_not_sold_daily]
+    M1 --> C[Clear Superset and chart cache]
+    M2 --> C
+    M3 --> C
+    M4 --> C
+    M5 --> C
+    C --> D[Dashboard shows new data]
+</pre></div>
+<p class="note">If the refresh fails, the uploaded data stays saved and the load is marked with the refresh error.</p>
+
+<h2>Summary</h2>
+<div class="card">
+<table>
+  <tr><th>File</th><th>Staging</th><th>Main procedure</th><th>Tables written</th><th>Changes stock?</th></tr>
+  <tr><td>Sales</td><td><code>stg-1</code>, <code>stg-2</code></td><td><code>sp_load_sales_set</code></td><td>Dim* tables, FactSalesMaster, FactSalesDetail</td><td>No</td></tr>
+  <tr><td>Stock</td><td><code>stg_stock_1</code></td><td><code>sp_process_stock_load</code></td><td>stock_fact_master, stock_count_history, upload_file_date</td><td>Yes</td></tr>
+  <tr><td>Purchase</td><td><code>stg_purchase_1</code></td><td><code>sp_process_purchase_load</code></td><td>purchase_fact_detail, purchase_bill_register, upload_file_date</td><td>No</td></tr>
+</table>
+<p class="note">Every upload is logged in <code>load_master</code>, <code>load_errors</code> and <code>proc_run_log</code>.</p>
+</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.1/mermaid.min.js"></script>
+<script>
+  var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'default' });
+</script>
+</body>
+</html>
