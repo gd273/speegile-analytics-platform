@@ -1,0 +1,840 @@
+Pager usage is off.
+Output format is aligned.
+SET
+===== OBJECT LIST (all MVs/views under test) =====
+CREATE TABLE
+INSERT 0 20
+                              name                               | kind 
+-----------------------------------------------------------------+------
+ mv_age_vendors_detail                                           | m
+ mv_customer_bill_level_v2                                       | m
+ mv_customer_summary_v2                                          | m
+ mv_cy_py_month_location_cat_brand_supplier_salesp_netamt_qty    | m
+ mv_daily_qty_netamount_full                                     | m
+ mv_location_stock_sales                                         | m
+ mv_monthly_product_sales_trend                                  | m
+ mv_product_bucket_full_store                                    | m
+ mv_product_kpi_daily_agg                                        | m
+ mv_product_sales_stock_long                                     | m
+ mv_product_sales_stock_window                                   | m
+ mv_sales_detail_enriched                                        | m
+ mv_sales_detail_enriched_full                                   | m
+ mv_stock_sales_summary                                          | m
+ mv_store_top_products_full_trend                                | m
+ mv_supplier_full_performance                                    | m
+ mv_supplier_monthly_trend_full                                  | m
+ mv_top_sales_vs_stock                                           | m
+ mv_ytd_samedayspy_month_location_cat_brand_supplier_salesp_neta | m
+ v_product_sales_stock_long                                      | v
+(20 rows)
+
+
+===== T1 DEPENDENCY: who reads the old / the _full enriched MV (EXPECTED TO CHANGE) =====
+           source_mv           |                             reader                              
+-------------------------------+-----------------------------------------------------------------
+ mv_sales_detail_enriched_full | mv_age_vendors_detail
+ mv_sales_detail_enriched_full | mv_customer_bill_level_v2
+ mv_sales_detail_enriched_full | mv_cy_py_month_location_cat_brand_supplier_salesp_netamt_qty
+ mv_sales_detail_enriched_full | mv_daily_qty_netamount_full
+ mv_sales_detail_enriched_full | mv_location_stock_sales
+ mv_sales_detail_enriched_full | mv_monthly_product_sales_trend
+ mv_sales_detail_enriched_full | mv_product_bucket_full_store
+ mv_sales_detail_enriched_full | mv_product_sales_stock_window
+ mv_sales_detail_enriched_full | mv_stock_sales_summary
+ mv_sales_detail_enriched_full | mv_store_top_products_full_trend
+ mv_sales_detail_enriched_full | mv_supplier_full_performance
+ mv_sales_detail_enriched_full | mv_supplier_monthly_trend_full
+ mv_sales_detail_enriched_full | mv_top_sales_vs_stock
+ mv_sales_detail_enriched_full | mv_ytd_samedayspy_month_location_cat_brand_supplier_salesp_neta
+(14 rows)
+
+           source_mv           | reader_count 
+-------------------------------+--------------
+ mv_sales_detail_enriched_full |           14
+(1 row)
+
+
+===== T2 ROW COUNTS =====
+        object         | row_count 
+-----------------------+-----------
+ mv_age_vendors_detail |    123142
+(1 row)
+
+          object           | row_count 
+---------------------------+-----------
+ mv_customer_bill_level_v2 |     98400
+(1 row)
+
+         object         | row_count 
+------------------------+-----------
+ mv_customer_summary_v2 |     55808
+(1 row)
+
+                            object                            | row_count 
+--------------------------------------------------------------+-----------
+ mv_cy_py_month_location_cat_brand_supplier_salesp_netamt_qty |     27853
+(1 row)
+
+           object            | row_count 
+-----------------------------+-----------
+ mv_daily_qty_netamount_full |    133566
+(1 row)
+
+         object          | row_count 
+-------------------------+-----------
+ mv_location_stock_sales |     81389
+(1 row)
+
+             object             | row_count 
+--------------------------------+-----------
+ mv_monthly_product_sales_trend |     56442
+(1 row)
+
+            object            | row_count 
+------------------------------+-----------
+ mv_product_bucket_full_store |     14098
+(1 row)
+
+          object          | row_count 
+--------------------------+-----------
+ mv_product_kpi_daily_agg |    117658
+(1 row)
+
+           object            | row_count 
+-----------------------------+-----------
+ mv_product_sales_stock_long |    144453
+(1 row)
+
+            object             | row_count 
+-------------------------------+-----------
+ mv_product_sales_stock_window |    115928
+(1 row)
+
+          object          | row_count 
+--------------------------+-----------
+ mv_sales_detail_enriched |    147046
+(1 row)
+
+            object             | row_count 
+-------------------------------+-----------
+ mv_sales_detail_enriched_full |    147046
+(1 row)
+
+         object         | row_count 
+------------------------+-----------
+ mv_stock_sales_summary |      6593
+(1 row)
+
+              object              | row_count 
+----------------------------------+-----------
+ mv_store_top_products_full_trend |       303
+(1 row)
+
+            object            | row_count 
+------------------------------+-----------
+ mv_supplier_full_performance |       271
+(1 row)
+
+             object             | row_count 
+--------------------------------+-----------
+ mv_supplier_monthly_trend_full |      3869
+(1 row)
+
+        object         | row_count 
+-----------------------+-----------
+ mv_top_sales_vs_stock |      5002
+(1 row)
+
+                             object                              | row_count 
+-----------------------------------------------------------------+-----------
+ mv_ytd_samedayspy_month_location_cat_brand_supplier_salesp_neta |      9648
+(1 row)
+
+           object           | row_count 
+----------------------------+-----------
+ v_product_sales_stock_long |    144453
+(1 row)
+
+
+===== T3 CONTENT FINGERPRINT (order-independent md5 of every row) =====
+        object         | row_count |           fingerprint            
+-----------------------+-----------+----------------------------------
+ mv_age_vendors_detail |    123142 | c3a4a983e0ee412dc97081fdc840027e
+(1 row)
+
+          object           | row_count |           fingerprint            
+---------------------------+-----------+----------------------------------
+ mv_customer_bill_level_v2 |     98400 | 929d787a8359790ec6ef45807b86e03b
+(1 row)
+
+         object         | row_count |           fingerprint            
+------------------------+-----------+----------------------------------
+ mv_customer_summary_v2 |     55808 | fc7a12394ddd382043bd47b32346928a
+(1 row)
+
+                            object                            | row_count |           fingerprint            
+--------------------------------------------------------------+-----------+----------------------------------
+ mv_cy_py_month_location_cat_brand_supplier_salesp_netamt_qty |     27853 | e8916a2e0e9a4ee991cb80ac4a6696ab
+(1 row)
+
+           object            | row_count |           fingerprint            
+-----------------------------+-----------+----------------------------------
+ mv_daily_qty_netamount_full |    133566 | 3ad36bb7f15292b75b17438187641930
+(1 row)
+
+         object          | row_count |           fingerprint            
+-------------------------+-----------+----------------------------------
+ mv_location_stock_sales |     81389 | 6b156328b78c39e2bcbc82e32cc09845
+(1 row)
+
+             object             | row_count |           fingerprint            
+--------------------------------+-----------+----------------------------------
+ mv_monthly_product_sales_trend |     56442 | 0de985d788b16f2371689ce51a73d1f5
+(1 row)
+
+            object            | row_count |           fingerprint            
+------------------------------+-----------+----------------------------------
+ mv_product_bucket_full_store |     14098 | 10412756434764d87efb41f5bf37bff1
+(1 row)
+
+          object          | row_count |           fingerprint            
+--------------------------+-----------+----------------------------------
+ mv_product_kpi_daily_agg |    117658 | a278eb56ea682b1c7d038aeae36c63bf
+(1 row)
+
+           object            | row_count |           fingerprint            
+-----------------------------+-----------+----------------------------------
+ mv_product_sales_stock_long |    144453 | 62e1395dbfa20ac0eeb06f24cf7dd2e6
+(1 row)
+
+            object             | row_count |           fingerprint            
+-------------------------------+-----------+----------------------------------
+ mv_product_sales_stock_window |    115928 | 2edc9c73739946ffab9616b9f577f1b7
+(1 row)
+
+          object          | row_count |           fingerprint            
+--------------------------+-----------+----------------------------------
+ mv_sales_detail_enriched |    147046 | 98d31ea7760ab8165d84b2f02dcdb909
+(1 row)
+
+            object             | row_count |           fingerprint            
+-------------------------------+-----------+----------------------------------
+ mv_sales_detail_enriched_full |    147046 | 3585f6fe1c6fe186850af91f21a02f33
+(1 row)
+
+         object         | row_count |           fingerprint            
+------------------------+-----------+----------------------------------
+ mv_stock_sales_summary |      6593 | c69326b9268aef9e6d94d888787292eb
+(1 row)
+
+              object              | row_count |           fingerprint            
+----------------------------------+-----------+----------------------------------
+ mv_store_top_products_full_trend |       303 | 4e87fd56524e3e197dec34194129e58f
+(1 row)
+
+            object            | row_count |           fingerprint            
+------------------------------+-----------+----------------------------------
+ mv_supplier_full_performance |       271 | fdf13422a481f525af0d44be937b2680
+(1 row)
+
+             object             | row_count |           fingerprint            
+--------------------------------+-----------+----------------------------------
+ mv_supplier_monthly_trend_full |      3869 | 52f77b1076e7f3aaf3f4e15cc9ebc290
+(1 row)
+
+        object         | row_count |           fingerprint            
+-----------------------+-----------+----------------------------------
+ mv_top_sales_vs_stock |      5002 | e546604bf2d05218015988bf09c38b8a
+(1 row)
+
+                             object                              | row_count |           fingerprint            
+-----------------------------------------------------------------+-----------+----------------------------------
+ mv_ytd_samedayspy_month_location_cat_brand_supplier_salesp_neta |      9648 | 9abfbb7945de16c9f23359363de040cf
+(1 row)
+
+           object           | row_count |           fingerprint            
+----------------------------+-----------+----------------------------------
+ v_product_sales_stock_long |    144453 | 62e1395dbfa20ac0eeb06f24cf7dd2e6
+(1 row)
+
+
+===== T4 COLUMN STRUCTURE (position, name, type) =====
+                             object                              | pos |        column_name        |       data_type        
+-----------------------------------------------------------------+-----+---------------------------+------------------------
+ mv_age_vendors_detail                                           |   1 | sale_date                 | date
+ mv_age_vendors_detail                                           |   2 | location_name             | character varying
+ mv_age_vendors_detail                                           |   3 | supplier_name             | character varying
+ mv_age_vendors_detail                                           |   4 | brand_name                | character varying
+ mv_age_vendors_detail                                           |   5 | category_name             | character varying
+ mv_age_vendors_detail                                           |   6 | product_code              | character varying
+ mv_age_vendors_detail                                           |   7 | items_sold                | bigint
+ mv_age_vendors_detail                                           |   8 | age_days_x_qty            | bigint
+ mv_age_vendors_detail                                           |   9 | avg_item_age_days         | numeric
+ mv_customer_bill_level_v2                                       |   1 | customername              | character varying
+ mv_customer_bill_level_v2                                       |   2 | mobileno                  | text
+ mv_customer_bill_level_v2                                       |   3 | billno                    | integer
+ mv_customer_bill_level_v2                                       |   4 | newbillno                 | integer
+ mv_customer_bill_level_v2                                       |   5 | locationkey               | integer
+ mv_customer_bill_level_v2                                       |   6 | locationname              | character varying(255)
+ mv_customer_bill_level_v2                                       |   7 | calendaryear              | integer
+ mv_customer_bill_level_v2                                       |   8 | calendarquarter           | integer
+ mv_customer_bill_level_v2                                       |   9 | calendarquartername       | character varying(255)
+ mv_customer_bill_level_v2                                       |  10 | quarteroffset             | integer
+ mv_customer_bill_level_v2                                       |  11 | billdate                  | date
+ mv_customer_bill_level_v2                                       |  12 | billqty                   | bigint
+ mv_customer_bill_level_v2                                       |  13 | billnetamount             | numeric
+ mv_customer_summary_v2                                          |   1 | mobileno                  | text
+ mv_customer_summary_v2                                          |   2 | billcount                 | bigint
+ mv_customer_summary_v2                                          |   3 | totalamount               | numeric
+ mv_customer_summary_v2                                          |   4 | totalqty                  | numeric
+ mv_customer_summary_v2                                          |   5 | firstbilldate             | date
+ mv_customer_summary_v2                                          |   6 | lastbilldate              | date
+ mv_customer_summary_v2                                          |   7 | billbucket                | text
+ mv_customer_summary_v2                                          |   8 | bucket_sort               | integer
+ mv_cy_py_month_location_cat_brand_supplier_salesp_netamt_qty    |   1 | monthno                   | integer
+ mv_cy_py_month_location_cat_brand_supplier_salesp_netamt_qty    |   2 | monthname                 | character varying(255)
+ mv_cy_py_month_location_cat_brand_supplier_salesp_netamt_qty    |   3 | monthdate                 | date
+ mv_cy_py_month_location_cat_brand_supplier_salesp_netamt_qty    |   4 | locationName              | character varying(255)
+ mv_cy_py_month_location_cat_brand_supplier_salesp_netamt_qty    |   5 | CategoryName              | character varying(255)
+ mv_cy_py_month_location_cat_brand_supplier_salesp_netamt_qty    |   6 | BrandName                 | character varying(255)
+ mv_cy_py_month_location_cat_brand_supplier_salesp_netamt_qty    |   7 | SupplierName              | character varying(255)
+ mv_cy_py_month_location_cat_brand_supplier_salesp_netamt_qty    |   8 | SalesPersonName           | character varying(255)
+ mv_cy_py_month_location_cat_brand_supplier_salesp_netamt_qty    |   9 | prev_yr_net               | numeric
+ mv_cy_py_month_location_cat_brand_supplier_salesp_netamt_qty    |  10 | current_yr_net            | numeric
+ mv_cy_py_month_location_cat_brand_supplier_salesp_netamt_qty    |  11 | prev_yr_qty               | bigint
+ mv_cy_py_month_location_cat_brand_supplier_salesp_netamt_qty    |  12 | current_yr_qty            | bigint
+ mv_daily_qty_netamount_full                                     |   1 | sales_date                | date
+ mv_daily_qty_netamount_full                                     |   2 | locationName              | character varying(255)
+ mv_daily_qty_netamount_full                                     |   3 | ProductCodeName           | character varying(255)
+ mv_daily_qty_netamount_full                                     |   4 | ProdDescription           | character varying(255)
+ mv_daily_qty_netamount_full                                     |   5 | SubCategoryName           | character varying(255)
+ mv_daily_qty_netamount_full                                     |   6 | SubCategoryType           | character varying
+ mv_daily_qty_netamount_full                                     |   7 | CategoryName              | character varying(255)
+ mv_daily_qty_netamount_full                                     |   8 | BrandName                 | character varying(255)
+ mv_daily_qty_netamount_full                                     |   9 | BrandType                 | character varying
+ mv_daily_qty_netamount_full                                     |  10 | SupplierName              | character varying(255)
+ mv_daily_qty_netamount_full                                     |  11 | SalesPersonName           | character varying(255)
+ mv_daily_qty_netamount_full                                     |  12 | isWeekend                 | boolean
+ mv_daily_qty_netamount_full                                     |  13 | daily_qty                 | bigint
+ mv_daily_qty_netamount_full                                     |  14 | daily_netamount           | numeric
+ mv_location_stock_sales                                         |   1 | row_kind                  | text
+ mv_location_stock_sales                                         |   2 | product_code              | text
+ mv_location_stock_sales                                         |   3 | product_description       | text
+ mv_location_stock_sales                                         |   4 | brand_name                | text
+ mv_location_stock_sales                                         |   5 | supplier_name             | text
+ mv_location_stock_sales                                         |   6 | category                  | text
+ mv_location_stock_sales                                         |   7 | colour                    | text
+ mv_location_stock_sales                                         |   8 | size                      | text
+ mv_location_stock_sales                                         |   9 | size_order                | numeric(10,1)
+ mv_location_stock_sales                                         |  10 | row_rank                  | bigint
+ mv_location_stock_sales                                         |  11 | location                  | text
+ mv_location_stock_sales                                         |  12 | sale_date                 | date
+ mv_location_stock_sales                                         |  13 | stock_qty                 | numeric(18,3)
+ mv_location_stock_sales                                         |  14 | sold_qty                  | bigint
+ mv_location_stock_sales                                         |  15 | colour_stock_qty          | numeric(18,3)
+ mv_location_stock_sales                                         |  16 | product_store_stock_qty   | numeric(18,3)
+ mv_location_stock_sales                                         |  17 | sold_last_30d             | bigint
+ mv_location_stock_sales                                         |  18 | days_of_stock_30d         | numeric
+ mv_location_stock_sales                                         |  19 | stock_other_locations     | numeric(18,3)
+ mv_location_stock_sales                                         |  20 | sold_30d_other_locations  | bigint
+ mv_location_stock_sales                                         |  21 | movable_stock_elsewhere   | numeric(18,3)
+ mv_location_stock_sales                                         |  22 | status_30d                | text
+ mv_location_stock_sales                                         |  23 | stock_as_of               | date
+ mv_location_stock_sales                                         |  24 | sales_up_to               | date
+ mv_monthly_product_sales_trend                                  |   1 | month_start_date          | date
+ mv_monthly_product_sales_trend                                  |   2 | month_end_date            | date
+ mv_monthly_product_sales_trend                                  |   3 | actual_last_sale_date     | date
+ mv_monthly_product_sales_trend                                  |   4 | calendar_year             | integer
+ mv_monthly_product_sales_trend                                  |   5 | calendar_month            | integer
+ mv_monthly_product_sales_trend                                  |   6 | calendar_month_name       | character varying(255)
+ mv_monthly_product_sales_trend                                  |   7 | month_offset              | integer
+ mv_monthly_product_sales_trend                                  |   8 | location_name             | character varying(255)
+ mv_monthly_product_sales_trend                                  |   9 | brand_name                | character varying(255)
+ mv_monthly_product_sales_trend                                  |  10 | subcategory_name          | character varying(255)
+ mv_monthly_product_sales_trend                                  |  11 | category_name             | character varying(255)
+ mv_monthly_product_sales_trend                                  |  12 | product_code              | character varying(255)
+ mv_monthly_product_sales_trend                                  |  13 | prod_description          | character varying(255)
+ mv_monthly_product_sales_trend                                  |  14 | qty                       | bigint
+ mv_monthly_product_sales_trend                                  |  15 | revenue                   | numeric
+ mv_product_bucket_full_store                                    |   1 | location_name             | character varying(255)
+ mv_product_bucket_full_store                                    |   2 | supplier_name             | character varying(255)
+ mv_product_bucket_full_store                                    |   3 | product_code              | character varying(255)
+ mv_product_bucket_full_store                                    |   4 | subcategory_name          | character varying(255)
+ mv_product_bucket_full_store                                    |   5 | category_name             | character varying(255)
+ mv_product_bucket_full_store                                    |   6 | brand_name                | character varying(255)
+ mv_product_bucket_full_store                                    |   7 | first_sale_date           | date
+ mv_product_bucket_full_store                                    |   8 | last_sale_date            | date
+ mv_product_bucket_full_store                                    |   9 | qty_total                 | bigint
+ mv_product_bucket_full_store                                    |  10 | total_qty                 | numeric
+ mv_product_bucket_full_store                                    |  11 | cumulative_qty            | numeric
+ mv_product_bucket_full_store                                    |  12 | cumulative_ratio          | numeric
+ mv_product_bucket_full_store                                    |  13 | bucket_name               | text
+ mv_product_kpi_daily_agg                                        |   1 | sales_date                | date
+ mv_product_kpi_daily_agg                                        |   2 | ProductCodeName           | character varying(255)
+ mv_product_kpi_daily_agg                                        |   3 | ProdDescription           | character varying(255)
+ mv_product_kpi_daily_agg                                        |   4 | SubCategoryName           | character varying(255)
+ mv_product_kpi_daily_agg                                        |   5 | CategoryName              | character varying(255)
+ mv_product_kpi_daily_agg                                        |   6 | BrandName                 | character varying(255)
+ mv_product_kpi_daily_agg                                        |   7 | SupplierName              | character varying(255)
+ mv_product_kpi_daily_agg                                        |   8 | total_qty                 | numeric
+ mv_product_kpi_daily_agg                                        |   9 | total_netamount           | numeric
+ mv_product_sales_stock_long                                     |   1 | months_selected           | integer
+ mv_product_sales_stock_long                                     |   2 | product_code              | character varying(255)
+ mv_product_sales_stock_long                                     |   3 | product_description       | character varying(255)
+ mv_product_sales_stock_long                                     |   4 | brand_name                | character varying
+ mv_product_sales_stock_long                                     |   5 | category                  | character varying(255)
+ mv_product_sales_stock_long                                     |   6 | sub_category              | character varying(255)
+ mv_product_sales_stock_long                                     |   7 | supplier_name             | character varying
+ mv_product_sales_stock_long                                     |   8 | period_type               | text
+ mv_product_sales_stock_long                                     |   9 | month_label               | text
+ mv_product_sales_stock_long                                     |  10 | qty                       | numeric
+ mv_product_sales_stock_window                                   |   1 | months_selected           | integer
+ mv_product_sales_stock_window                                   |   2 | product_code              | character varying(255)
+ mv_product_sales_stock_window                                   |   3 | product_description       | character varying(255)
+ mv_product_sales_stock_window                                   |   4 | brand_name                | character varying
+ mv_product_sales_stock_window                                   |   5 | category                  | character varying(255)
+ mv_product_sales_stock_window                                   |   6 | sub_category              | character varying(255)
+ mv_product_sales_stock_window                                   |   7 | supplier_name             | character varying
+ mv_product_sales_stock_window                                   |   8 | m_off                     | integer
+ mv_product_sales_stock_window                                   |   9 | month_start               | date
+ mv_product_sales_stock_window                                   |  10 | cy_qty                    | bigint
+ mv_product_sales_stock_window                                   |  11 | py_qty                    | bigint
+ mv_product_sales_stock_window                                   |  12 | stock_qty                 | numeric
+ mv_sales_detail_enriched                                        |   1 | BillNoKey                 | integer
+ mv_sales_detail_enriched                                        |   2 | BillLineNo                | integer
+ mv_sales_detail_enriched                                        |   3 | Og_BillNo                 | integer
+ mv_sales_detail_enriched                                        |   4 | row_no                    | integer
+ mv_sales_detail_enriched                                        |   5 | SKUKey                    | integer
+ mv_sales_detail_enriched                                        |   6 | SaleQty                   | integer
+ mv_sales_detail_enriched                                        |   7 | NetAmount                 | numeric(12,2)
+ mv_sales_detail_enriched                                        |   8 | SKUMRP                    | numeric(10,2)
+ mv_sales_detail_enriched                                        |   9 | SKUSELLPRICE              | numeric(10,2)
+ mv_sales_detail_enriched                                        |  10 | BillDiscount              | numeric(10,2)
+ mv_sales_detail_enriched                                        |  11 | TotalDiscountAmount       | numeric(10,2)
+ mv_sales_detail_enriched                                        |  12 | TaxableAmount             | numeric(12,2)
+ mv_sales_detail_enriched                                        |  13 | TaxRate                   | numeric(6,2)
+ mv_sales_detail_enriched                                        |  14 | TaxAmount                 | numeric(12,2)
+ mv_sales_detail_enriched                                        |  15 | BSaleStatus               | boolean
+ mv_sales_detail_enriched                                        |  16 | DisplayStockDays          | integer
+ mv_sales_detail_enriched                                        |  17 | stock_age_bucket          | text
+ mv_sales_detail_enriched                                        |  18 | stock_age_bucket_code     | integer
+ mv_sales_detail_enriched                                        |  19 | DateKey                   | integer
+ mv_sales_detail_enriched                                        |  20 | Fulldate                  | date
+ mv_sales_detail_enriched                                        |  21 | CalendarYear              | integer
+ mv_sales_detail_enriched                                        |  22 | CalendarQuarter           | integer
+ mv_sales_detail_enriched                                        |  23 | CalendarQuarterName       | character varying(255)
+ mv_sales_detail_enriched                                        |  24 | CalendarMonth             | integer
+ mv_sales_detail_enriched                                        |  25 | CalendarMonthName         | character varying(255)
+ mv_sales_detail_enriched                                        |  26 | CalendarDay               | integer
+ mv_sales_detail_enriched                                        |  27 | CalendarDayName           | character varying(255)
+ mv_sales_detail_enriched                                        |  28 | isWeekend                 | boolean
+ mv_sales_detail_enriched                                        |  29 | WeekNumber                | character varying(255)
+ mv_sales_detail_enriched                                        |  30 | DayOffset                 | integer
+ mv_sales_detail_enriched                                        |  31 | MonthOffset               | integer
+ mv_sales_detail_enriched                                        |  32 | QuarterOffset             | integer
+ mv_sales_detail_enriched                                        |  33 | YearOffset                | integer
+ mv_sales_detail_enriched                                        |  34 | LocationKey               | integer
+ mv_sales_detail_enriched                                        |  35 | locationName              | character varying(255)
+ mv_sales_detail_enriched                                        |  36 | SKU                       | character varying(50)
+ mv_sales_detail_enriched                                        |  37 | ProductDesc               | character varying(255)
+ mv_sales_detail_enriched                                        |  38 | CategoryDesc              | character varying(255)
+ mv_sales_detail_enriched                                        |  39 | MRP                       | numeric(10,2)
+ mv_sales_detail_enriched                                        |  40 | SaleRate                  | numeric(10,2)
+ mv_sales_detail_enriched                                        |  41 | BrandName                 | character varying(255)
+ mv_sales_detail_enriched                                        |  42 | SupplierName              | character varying(255)
+ mv_sales_detail_enriched                                        |  43 | SizeName                  | character varying(255)
+ mv_sales_detail_enriched                                        |  44 | ColourName                | character varying(255)
+ mv_sales_detail_enriched                                        |  45 | ProductCodeName           | character varying(255)
+ mv_sales_detail_enriched                                        |  46 | ProdDescription           | character varying(255)
+ mv_sales_detail_enriched                                        |  47 | SubCategoryName           | character varying(255)
+ mv_sales_detail_enriched                                        |  48 | CategoryName              | character varying(255)
+ mv_sales_detail_enriched                                        |  49 | CustomerKey               | integer
+ mv_sales_detail_enriched                                        |  50 | MobileNo                  | bigint
+ mv_sales_detail_enriched                                        |  51 | Customer                  | character varying(255)
+ mv_sales_detail_enriched                                        |  52 | SalesPersonName           | character varying(255)
+ mv_sales_detail_enriched                                        |  53 | BrandType                 | character varying
+ mv_sales_detail_enriched                                        |  54 | SubCategoryType           | character varying
+ mv_sales_detail_enriched_full                                   |   1 | BillNoKey                 | integer
+ mv_sales_detail_enriched_full                                   |   2 | BillLineNo                | integer
+ mv_sales_detail_enriched_full                                   |   3 | Og_BillNo                 | integer
+ mv_sales_detail_enriched_full                                   |   4 | row_no                    | integer
+ mv_sales_detail_enriched_full                                   |   5 | SKUKey                    | integer
+ mv_sales_detail_enriched_full                                   |   6 | SaleQty                   | integer
+ mv_sales_detail_enriched_full                                   |   7 | NetAmount                 | numeric(12,2)
+ mv_sales_detail_enriched_full                                   |   8 | SKUMRP                    | numeric(10,2)
+ mv_sales_detail_enriched_full                                   |   9 | SKUSELLPRICE              | numeric(10,2)
+ mv_sales_detail_enriched_full                                   |  10 | BillDiscount              | numeric(10,2)
+ mv_sales_detail_enriched_full                                   |  11 | TotalDiscountAmount       | numeric(10,2)
+ mv_sales_detail_enriched_full                                   |  12 | TaxableAmount             | numeric(12,2)
+ mv_sales_detail_enriched_full                                   |  13 | TaxRate                   | numeric(6,2)
+ mv_sales_detail_enriched_full                                   |  14 | TaxAmount                 | numeric(12,2)
+ mv_sales_detail_enriched_full                                   |  15 | BSaleStatus               | boolean
+ mv_sales_detail_enriched_full                                   |  16 | DisplayStockDays          | integer
+ mv_sales_detail_enriched_full                                   |  17 | stock_age_bucket          | text
+ mv_sales_detail_enriched_full                                   |  18 | stock_age_bucket_code     | integer
+ mv_sales_detail_enriched_full                                   |  19 | DateKey                   | integer
+ mv_sales_detail_enriched_full                                   |  20 | Fulldate                  | date
+ mv_sales_detail_enriched_full                                   |  21 | CalendarYear              | integer
+ mv_sales_detail_enriched_full                                   |  22 | CalendarQuarter           | integer
+ mv_sales_detail_enriched_full                                   |  23 | CalendarQuarterName       | character varying(255)
+ mv_sales_detail_enriched_full                                   |  24 | CalendarMonth             | integer
+ mv_sales_detail_enriched_full                                   |  25 | CalendarMonthName         | character varying(255)
+ mv_sales_detail_enriched_full                                   |  26 | CalendarDay               | integer
+ mv_sales_detail_enriched_full                                   |  27 | CalendarDayName           | character varying(255)
+ mv_sales_detail_enriched_full                                   |  28 | isWeekend                 | boolean
+ mv_sales_detail_enriched_full                                   |  29 | WeekNumber                | character varying(255)
+ mv_sales_detail_enriched_full                                   |  30 | DayOffset                 | integer
+ mv_sales_detail_enriched_full                                   |  31 | MonthOffset               | integer
+ mv_sales_detail_enriched_full                                   |  32 | QuarterOffset             | integer
+ mv_sales_detail_enriched_full                                   |  33 | YearOffset                | integer
+ mv_sales_detail_enriched_full                                   |  34 | LocationKey               | integer
+ mv_sales_detail_enriched_full                                   |  35 | locationName              | character varying(255)
+ mv_sales_detail_enriched_full                                   |  36 | SKU                       | character varying(50)
+ mv_sales_detail_enriched_full                                   |  37 | ProductDesc               | character varying(255)
+ mv_sales_detail_enriched_full                                   |  38 | CategoryDesc              | character varying(255)
+ mv_sales_detail_enriched_full                                   |  39 | MRP                       | numeric(10,2)
+ mv_sales_detail_enriched_full                                   |  40 | SaleRate                  | numeric(10,2)
+ mv_sales_detail_enriched_full                                   |  41 | BrandName                 | character varying(255)
+ mv_sales_detail_enriched_full                                   |  42 | SupplierName              | character varying(255)
+ mv_sales_detail_enriched_full                                   |  43 | SizeName                  | character varying(255)
+ mv_sales_detail_enriched_full                                   |  44 | ColourName                | character varying(255)
+ mv_sales_detail_enriched_full                                   |  45 | ProductCodeName           | character varying(255)
+ mv_sales_detail_enriched_full                                   |  46 | ProdDescription           | character varying(255)
+ mv_sales_detail_enriched_full                                   |  47 | SubCategoryName           | character varying(255)
+ mv_sales_detail_enriched_full                                   |  48 | CategoryName              | character varying(255)
+ mv_sales_detail_enriched_full                                   |  49 | CustomerKey               | integer
+ mv_sales_detail_enriched_full                                   |  50 | MobileNo                  | bigint
+ mv_sales_detail_enriched_full                                   |  51 | Customer                  | character varying(255)
+ mv_sales_detail_enriched_full                                   |  52 | SalesPersonName           | character varying(255)
+ mv_sales_detail_enriched_full                                   |  53 | BrandKey                  | integer
+ mv_sales_detail_enriched_full                                   |  54 | SupplierKey               | integer
+ mv_sales_detail_enriched_full                                   |  55 | SizeKey                   | integer
+ mv_sales_detail_enriched_full                                   |  56 | ColourKey                 | integer
+ mv_sales_detail_enriched_full                                   |  57 | ProductCodeKey            | integer
+ mv_sales_detail_enriched_full                                   |  58 | SubCategoryKey            | integer
+ mv_sales_detail_enriched_full                                   |  59 | CategoryKey               | integer
+ mv_sales_detail_enriched_full                                   |  60 | SalesPersonKey            | integer
+ mv_sales_detail_enriched_full                                   |  61 | TimeKey                   | integer
+ mv_sales_detail_enriched_full                                   |  62 | Time                      | time without time zone
+ mv_sales_detail_enriched_full                                   |  63 | SizeRange                 | character varying(255)
+ mv_sales_detail_enriched_full                                   |  64 | ColourCode                | character varying(255)
+ mv_sales_detail_enriched_full                                   |  65 | SubCategoryCode           | character varying(255)
+ mv_sales_detail_enriched_full                                   |  66 | CategoryCode              | character varying(50)
+ mv_sales_detail_enriched_full                                   |  67 | GSTIN                     | character varying(100)
+ mv_sales_detail_enriched_full                                   |  68 | PurchaseDate              | date
+ mv_sales_detail_enriched_full                                   |  69 | BillNo                    | integer
+ mv_sales_detail_enriched_full                                   |  70 | BillTime                  | time without time zone
+ mv_sales_detail_enriched_full                                   |  71 | BILLNetAmount             | numeric(12,2)
+ mv_sales_detail_enriched_full                                   |  72 | BILLNetAmountAsIs         | numeric(12,2)
+ mv_sales_detail_enriched_full                                   |  73 | NewBillNo                 | bigint
+ mv_sales_detail_enriched_full                                   |  74 | BillComment               | character varying(255)
+ mv_sales_detail_enriched_full                                   |  75 | BillCounter               | character varying(50)
+ mv_sales_detail_enriched_full                                   |  76 | BillCreatedBy             | character varying(100)
+ mv_sales_detail_enriched_full                                   |  77 | BillModifiedBy            | character varying(100)
+ mv_sales_detail_enriched_full                                   |  78 | LastPurDate               | date
+ mv_sales_detail_enriched_full                                   |  79 | posted_to_stock           | boolean
+ mv_sales_detail_enriched_full                                   |  80 | BrandType                 | character varying
+ mv_sales_detail_enriched_full                                   |  81 | SubCategoryType           | character varying
+ mv_stock_sales_summary                                          |   1 | product_code              | character varying(255)
+ mv_stock_sales_summary                                          |   2 | product_description       | character varying
+ mv_stock_sales_summary                                          |   3 | brand_name                | character varying
+ mv_stock_sales_summary                                          |   4 | supplier_name             | character varying
+ mv_stock_sales_summary                                          |   5 | category                  | character varying(255)
+ mv_stock_sales_summary                                          |   6 | stock_qty                 | numeric
+ mv_stock_sales_summary                                          |   7 | stock_age_days            | numeric
+ mv_stock_sales_summary                                          |   8 | sold_qty                  | bigint
+ mv_stock_sales_summary                                          |   9 | last_sale_date            | date
+ mv_stock_sales_summary                                          |  10 | anchor_date               | date
+ mv_stock_sales_summary                                          |  11 | days_since_last_sale      | integer
+ mv_stock_sales_summary                                          |  12 | location                  | character varying(255)
+ mv_stock_sales_summary                                          |  13 | stock_as_of               | date
+ mv_stock_sales_summary                                          |  14 | stock_status_detail       | text
+ mv_stock_sales_summary                                          |  15 | stock_days_newest         | integer
+ mv_stock_sales_summary                                          |  16 | stock_days_oldest         | integer
+ mv_stock_sales_summary                                          |  17 | brand_type                | character varying
+ mv_stock_sales_summary                                          |  18 | sub_category_type         | character varying
+ mv_stock_sales_summary                                          |  19 | first_bill_date           | date
+ mv_stock_sales_summary                                          |  20 | last_bill_date            | date
+ mv_store_top_products_full_trend                                |   1 | location_name             | character varying(255)
+ mv_store_top_products_full_trend                                |   2 | calendar_year             | integer
+ mv_store_top_products_full_trend                                |   3 | calendar_quarter          | integer
+ mv_store_top_products_full_trend                                |   4 | quarter_offset            | integer
+ mv_store_top_products_full_trend                                |   5 | quarter_start_date        | date
+ mv_store_top_products_full_trend                                |   6 | quarter_label             | text
+ mv_store_top_products_full_trend                                |   7 | product_code              | character varying(255)
+ mv_store_top_products_full_trend                                |   8 | brand_name                | character varying(255)
+ mv_store_top_products_full_trend                                |   9 | category_name             | character varying(255)
+ mv_store_top_products_full_trend                                |  10 | subcategory_name          | character varying(255)
+ mv_store_top_products_full_trend                                |  11 | brand_type                | character varying
+ mv_store_top_products_full_trend                                |  12 | subcategory_type          | character varying
+ mv_store_top_products_full_trend                                |  13 | qty                       | bigint
+ mv_store_top_products_full_trend                                |  14 | netamount                 | numeric
+ mv_store_top_products_full_trend                                |  15 | qty_total_all_time        | bigint
+ mv_store_top_products_full_trend                                |  16 | netamount_total_all_time  | numeric
+ mv_supplier_full_performance                                    |   1 | supplier_name             | character varying(255)
+ mv_supplier_full_performance                                    |   2 | total_qty_all_time        | bigint
+ mv_supplier_full_performance                                    |   3 | total_amount_all_time     | numeric
+ mv_supplier_full_performance                                    |   4 | avg_selling_price         | numeric
+ mv_supplier_full_performance                                    |   5 | qty_contribution_ratio    | numeric
+ mv_supplier_full_performance                                    |   6 | amount_contribution_ratio | numeric
+ mv_supplier_full_performance                                    |   7 | supplier_rank_qty         | bigint
+ mv_supplier_full_performance                                    |   8 | supplier_rank_amount      | bigint
+ mv_supplier_full_performance                                    |   9 | cumulative_qty_ratio      | numeric
+ mv_supplier_full_performance                                    |  10 | cumulative_amount_ratio   | numeric
+ mv_supplier_full_performance                                    |  11 | abc_category_qty          | text
+ mv_supplier_full_performance                                    |  12 | abc_category_amount       | text
+ mv_supplier_full_performance                                    |  13 | abc_category_qty_order    | integer
+ mv_supplier_full_performance                                    |  14 | abc_category_amount_order | integer
+ mv_supplier_monthly_trend_full                                  |   1 | supplier_name             | character varying(255)
+ mv_supplier_monthly_trend_full                                  |   2 | monthdate                 | date
+ mv_supplier_monthly_trend_full                                  |   3 | CalendarYear              | integer
+ mv_supplier_monthly_trend_full                                  |   4 | CalendarMonth             | integer
+ mv_supplier_monthly_trend_full                                  |   5 | CalendarMonthName         | character varying(255)
+ mv_supplier_monthly_trend_full                                  |   6 | monthly_qty               | bigint
+ mv_supplier_monthly_trend_full                                  |   7 | monthly_amount            | numeric
+ mv_supplier_monthly_trend_full                                  |   8 | total_qty_all_time        | numeric
+ mv_supplier_monthly_trend_full                                  |   9 | total_amount_all_time     | numeric
+ mv_supplier_monthly_trend_full                                  |  10 | avg_selling_price         | numeric
+ mv_supplier_monthly_trend_full                                  |  11 | qty_contribution_ratio    | numeric
+ mv_supplier_monthly_trend_full                                  |  12 | amount_contribution_ratio | numeric
+ mv_supplier_monthly_trend_full                                  |  13 | supplier_rank_qty         | bigint
+ mv_supplier_monthly_trend_full                                  |  14 | supplier_rank_amount      | bigint
+ mv_supplier_monthly_trend_full                                  |  15 | cumulative_qty_ratio      | numeric
+ mv_supplier_monthly_trend_full                                  |  16 | cumulative_amount_ratio   | numeric
+ mv_supplier_monthly_trend_full                                  |  17 | abc_category_qty          | text
+ mv_supplier_monthly_trend_full                                  |  18 | abc_category_amount       | text
+ mv_supplier_monthly_trend_full                                  |  19 | abc_category_qty_order    | integer
+ mv_supplier_monthly_trend_full                                  |  20 | abc_category_amount_order | integer
+ mv_top_sales_vs_stock                                           |   1 | product_code              | character varying(255)
+ mv_top_sales_vs_stock                                           |   2 | product_description       | character varying(255)
+ mv_top_sales_vs_stock                                           |   3 | brand_name                | character varying
+ mv_top_sales_vs_stock                                           |   4 | supplier_name             | character varying
+ mv_top_sales_vs_stock                                           |   5 | category                  | character varying(255)
+ mv_top_sales_vs_stock                                           |   6 | anchor_date               | date
+ mv_top_sales_vs_stock                                           |   7 | yesterday_qty             | bigint
+ mv_top_sales_vs_stock                                           |   8 | week_qty                  | bigint
+ mv_top_sales_vs_stock                                           |   9 | month_qty                 | bigint
+ mv_top_sales_vs_stock                                           |  10 | available_qty             | numeric
+ mv_ytd_samedayspy_month_location_cat_brand_supplier_salesp_neta |   1 | locationName              | character varying(255)
+ mv_ytd_samedayspy_month_location_cat_brand_supplier_salesp_neta |   2 | CategoryName              | character varying(255)
+ mv_ytd_samedayspy_month_location_cat_brand_supplier_salesp_neta |   3 | BrandName                 | character varying(255)
+ mv_ytd_samedayspy_month_location_cat_brand_supplier_salesp_neta |   4 | SupplierName              | character varying(255)
+ mv_ytd_samedayspy_month_location_cat_brand_supplier_salesp_neta |   5 | SalesPersonName           | character varying(255)
+ mv_ytd_samedayspy_month_location_cat_brand_supplier_salesp_neta |   6 | year_type                 | text
+ mv_ytd_samedayspy_month_location_cat_brand_supplier_salesp_neta |   7 | as_of_date                | date
+ mv_ytd_samedayspy_month_location_cat_brand_supplier_salesp_neta |   8 | net_amount                | numeric
+ mv_ytd_samedayspy_month_location_cat_brand_supplier_salesp_neta |   9 | quantity                  | bigint
+ v_product_sales_stock_long                                      |   1 | months_selected           | integer
+ v_product_sales_stock_long                                      |   2 | product_code              | character varying(255)
+ v_product_sales_stock_long                                      |   3 | product_description       | character varying(255)
+ v_product_sales_stock_long                                      |   4 | brand_name                | character varying
+ v_product_sales_stock_long                                      |   5 | category                  | character varying(255)
+ v_product_sales_stock_long                                      |   6 | sub_category              | character varying(255)
+ v_product_sales_stock_long                                      |   7 | supplier_name             | character varying
+ v_product_sales_stock_long                                      |   8 | period_type               | text
+ v_product_sales_stock_long                                      |   9 | month_label               | text
+ v_product_sales_stock_long                                      |  10 | qty                       | numeric
+(373 rows)
+
+
+===== T5 INDEXES (definition of every index) =====
+                             object                              |               indexname               |                                                                                                                                   indexdef                                                                                                                                    
+-----------------------------------------------------------------+---------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ mv_age_vendors_detail                                           | ux_mv_age_vendors_detail              | CREATE UNIQUE INDEX ux_mv_age_vendors_detail ON shinde_shoes.mv_age_vendors_detail USING btree (sale_date, location_name, supplier_name, brand_name, category_name, product_code)
+ mv_customer_bill_level_v2                                       | ux_mv_customer_bill_level_v2          | CREATE UNIQUE INDEX ux_mv_customer_bill_level_v2 ON shinde_shoes.mv_customer_bill_level_v2 USING btree (newbillno)
+ mv_customer_summary_v2                                          | ux_mv_customer_summary_v2             | CREATE UNIQUE INDEX ux_mv_customer_summary_v2 ON shinde_shoes.mv_customer_summary_v2 USING btree (mobileno)
+ mv_cy_py_month_location_cat_brand_supplier_salesp_netamt_qty    | ux_mv_cy_py_month                     | CREATE UNIQUE INDEX ux_mv_cy_py_month ON shinde_shoes.mv_cy_py_month_location_cat_brand_supplier_salesp_netamt_qty USING btree (monthno, monthname, "locationName", "CategoryName", "BrandName", "SupplierName", "SalesPersonName")
+ mv_daily_qty_netamount_full                                     | ux_mv_daily_qty_netamount_full        | CREATE UNIQUE INDEX ux_mv_daily_qty_netamount_full ON shinde_shoes.mv_daily_qty_netamount_full USING btree (sales_date, "locationName", "ProductCodeName", "ProdDescription", "SubCategoryName", "CategoryName", "BrandName", "SupplierName", "SalesPersonName", "isWeekend")
+ mv_location_stock_sales                                         | ix_mv_location_stock_sales_sale_date  | CREATE INDEX ix_mv_location_stock_sales_sale_date ON shinde_shoes.mv_location_stock_sales USING btree (sale_date)
+ mv_location_stock_sales                                         | ix_mv_location_stock_sales_status     | CREATE INDEX ix_mv_location_stock_sales_status ON shinde_shoes.mv_location_stock_sales USING btree (status_30d)
+ mv_location_stock_sales                                         | ux_mv_location_stock_sales            | CREATE UNIQUE INDEX ux_mv_location_stock_sales ON shinde_shoes.mv_location_stock_sales USING btree (product_code, colour, size, location, sale_date) NULLS NOT DISTINCT
+ mv_monthly_product_sales_trend                                  | ux_mv_monthly_product_sales_trend     | CREATE UNIQUE INDEX ux_mv_monthly_product_sales_trend ON shinde_shoes.mv_monthly_product_sales_trend USING btree (month_start_date, location_name, brand_name, subcategory_name, category_name, product_code, prod_description)
+ mv_product_bucket_full_store                                    | ux_mv_product_bucket_full_store       | CREATE UNIQUE INDEX ux_mv_product_bucket_full_store ON shinde_shoes.mv_product_bucket_full_store USING btree (location_name, supplier_name, product_code, subcategory_name, category_name, brand_name)
+ mv_product_kpi_daily_agg                                        | ux_mv_product_kpi_daily_agg           | CREATE UNIQUE INDEX ux_mv_product_kpi_daily_agg ON shinde_shoes.mv_product_kpi_daily_agg USING btree (sales_date, "ProductCodeName", "ProdDescription", "SubCategoryName", "CategoryName", "BrandName", "SupplierName")
+ mv_product_sales_stock_long                                     | ix_mv_product_sales_stock_long_months | CREATE INDEX ix_mv_product_sales_stock_long_months ON shinde_shoes.mv_product_sales_stock_long USING btree (months_selected)
+ mv_product_sales_stock_long                                     | ux_mv_product_sales_stock_long        | CREATE UNIQUE INDEX ux_mv_product_sales_stock_long ON shinde_shoes.mv_product_sales_stock_long USING btree (months_selected, product_code, period_type, month_label)
+ mv_product_sales_stock_window                                   | ux_mv_product_sales_stock_window      | CREATE UNIQUE INDEX ux_mv_product_sales_stock_window ON shinde_shoes.mv_product_sales_stock_window USING btree (months_selected, product_code, m_off)
+ mv_sales_detail_enriched                                        | ix_mvsde_fulldate                     | CREATE INDEX ix_mvsde_fulldate ON shinde_shoes.mv_sales_detail_enriched USING btree ("Fulldate")
+ mv_sales_detail_enriched                                        | ix_mvsde_location_fulldate            | CREATE INDEX ix_mvsde_location_fulldate ON shinde_shoes.mv_sales_detail_enriched USING btree ("locationName", "Fulldate")
+ mv_sales_detail_enriched                                        | ux_mv_sales_detail_enriched           | CREATE UNIQUE INDEX ux_mv_sales_detail_enriched ON shinde_shoes.mv_sales_detail_enriched USING btree ("BillNoKey", "BillLineNo")
+ mv_sales_detail_enriched_full                                   | ix_mvsdef_fulldate                    | CREATE INDEX ix_mvsdef_fulldate ON shinde_shoes.mv_sales_detail_enriched_full USING btree ("Fulldate")
+ mv_sales_detail_enriched_full                                   | ix_mvsdef_location_fulldate           | CREATE INDEX ix_mvsdef_location_fulldate ON shinde_shoes.mv_sales_detail_enriched_full USING btree ("LocationKey", "Fulldate")
+ mv_sales_detail_enriched_full                                   | ix_mvsdef_productcode                 | CREATE INDEX ix_mvsdef_productcode ON shinde_shoes.mv_sales_detail_enriched_full USING btree ("ProductCodeKey")
+ mv_sales_detail_enriched_full                                   | ix_mvsdef_stock_join                  | CREATE INDEX ix_mvsdef_stock_join ON shinde_shoes.mv_sales_detail_enriched_full USING btree ("ProductCodeKey", "ColourKey", "SizeKey", "LocationKey")
+ mv_sales_detail_enriched_full                                   | ux_mv_sales_detail_enriched_full      | CREATE UNIQUE INDEX ux_mv_sales_detail_enriched_full ON shinde_shoes.mv_sales_detail_enriched_full USING btree ("BillNoKey", "BillLineNo")
+ mv_stock_sales_summary                                          | ux_mv_stock_sales_summary             | CREATE UNIQUE INDEX ux_mv_stock_sales_summary ON shinde_shoes.mv_stock_sales_summary USING btree (product_code, location)
+ mv_store_top_products_full_trend                                | ux_mv_store_top_products_full_trend   | CREATE UNIQUE INDEX ux_mv_store_top_products_full_trend ON shinde_shoes.mv_store_top_products_full_trend USING btree (location_name, calendar_year, calendar_quarter, product_code, brand_name, category_name, subcategory_name)
+ mv_supplier_full_performance                                    | ux_mv_supplier_full_performance       | CREATE UNIQUE INDEX ux_mv_supplier_full_performance ON shinde_shoes.mv_supplier_full_performance USING btree (supplier_name)
+ mv_supplier_monthly_trend_full                                  | ux_mv_supplier_monthly_trend_full     | CREATE UNIQUE INDEX ux_mv_supplier_monthly_trend_full ON shinde_shoes.mv_supplier_monthly_trend_full USING btree (supplier_name, monthdate)
+ mv_top_sales_vs_stock                                           | ux_mv_top_sales_vs_stock              | CREATE UNIQUE INDEX ux_mv_top_sales_vs_stock ON shinde_shoes.mv_top_sales_vs_stock USING btree (product_code)
+ mv_ytd_samedayspy_month_location_cat_brand_supplier_salesp_neta | ux_mv_ytd_samedayspy                  | CREATE UNIQUE INDEX ux_mv_ytd_samedayspy ON shinde_shoes.mv_ytd_samedayspy_month_location_cat_brand_supplier_salesp_neta USING btree (year_type, "locationName", "CategoryName", "BrandName", "SupplierName", "SalesPersonName")
+(28 rows)
+
+
+===== T6 METRIC TOTALS (sum of every numeric column per object, as json) =====
+        object         |                                              totals                                              
+-----------------------+--------------------------------------------------------------------------------------------------
+ mv_age_vendors_detail | {"items_sold": 146690.0000, "age_days_x_qty": 39753435.0000, "avg_item_age_days": 35308118.8000}
+(1 row)
+
+          object           |                                                                                                                     totals                                                                                                                      
+---------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ mv_customer_bill_level_v2 | {"billno": 669560589.0000, "billqty": 146690.0000, "newbillno": 10561051099.0000, "locationkey": 10150137.0000, "calendaryear": 199308280.0000, "billnetamount": 186740585.3100, "quarteroffset": -344442.0000, "calendarquarter": 249638.0000}
+(1 row)
+
+         object         |                                                    totals                                                    
+------------------------+--------------------------------------------------------------------------------------------------------------
+ mv_customer_summary_v2 | {"totalqty": 146690.0000, "billcount": 97378.0000, "bucket_sort": 89042.0000, "totalamount": 186740585.3100}
+(1 row)
+
+                            object                            |                                                                      totals                                                                      
+--------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------
+ mv_cy_py_month_location_cat_brand_supplier_salesp_netamt_qty | {"monthno": 178665.0000, "prev_yr_net": 92564915.9900, "prev_yr_qty": 73347.0000, "current_yr_net": 94175669.3200, "current_yr_qty": 73343.0000}
+(1 row)
+
+           object            |                            totals                             
+-----------------------------+---------------------------------------------------------------
+ mv_daily_qty_netamount_full | {"daily_qty": 146690.0000, "daily_netamount": 186740585.3100}
+(1 row)
+
+         object          |                                                                                                                                                                                   totals                                                                                                                                                                                    
+-------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ mv_location_stock_sales | {"row_rank": 1389127189.0000, "sold_qty": 42839.0000, "stock_qty": 40844.0000, "size_order": 4352734.0000, "sold_last_30d": 173377.0000, "colour_stock_qty": 356895.0000, "days_of_stock_30d": 2975712.9000, "stock_other_locations": 384483.0000, "movable_stock_elsewhere": 163179.0000, "product_store_stock_qty": 643072.0000, "sold_30d_other_locations": 179539.0000}
+(1 row)
+
+             object             |                                                                    totals                                                                     
+--------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------
+ mv_monthly_product_sales_trend | {"qty": 146690.0000, "revenue": 186740585.3100, "month_offset": -598803.0000, "calendar_year": 114323289.0000, "calendar_month": 360495.0000}
+(1 row)
+
+            object            |                                                          totals                                                           
+------------------------------+---------------------------------------------------------------------------------------------------------------------------
+ mv_product_bucket_full_store | {"qty_total": 146690.0000, "total_qty": 547317405.0000, "cumulative_qty": 440827086.0000, "cumulative_ratio": 11370.8890}
+(1 row)
+
+          object          |                            totals                             
+--------------------------+---------------------------------------------------------------
+ mv_product_kpi_daily_agg | {"total_qty": 146690.0000, "total_netamount": 186740585.3100}
+(1 row)
+
+           object            |                        totals                         
+-----------------------------+-------------------------------------------------------
+ mv_product_sales_stock_long | {"qty": 579009.0000, "months_selected": 1246068.0000}
+(1 row)
+
+            object             |                                                             totals                                                              
+-------------------------------+---------------------------------------------------------------------------------------------------------------------------------
+ mv_product_sales_stock_window | {"m_off": 374659.0000, "cy_qty": 206658.0000, "py_qty": 209047.0000, "stock_qty": 163304.0000, "months_selected": 1013220.0000}
+(1 row)
+
+          object          |                                                                                                                                                                                                                                                                                                                                                                                                                                                             totals                                                                                                                                                                                                                                                                                                                                                                                                                                                              
+--------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ mv_sales_detail_enriched | {"MRP": 209457020.4000, "SKUKey": 15961770318.0000, "SKUMRP": 209517535.4000, "row_no": 10822683490.0000, "DateKey": 53912716.0000, "SaleQty": 146690.0000, "TaxRate": 1306129.0000, "MobileNo": 1267503324374656.0000, "SaleRate": 194419847.8900, "BillNoKey": 15973486826.0000, "DayOffset": -48872438.0000, "NetAmount": 186740585.3100, "Og_BillNo": 1019187628.0000, "TaxAmount": 17485790.3800, "BillLineNo": 304666.0000, "YearOffset": -73598.0000, "CalendarDay": 2275723.0000, "CustomerKey": 9294033636.0000, "LocationKey": 12197739.0000, "MonthOffset": -1533569.0000, "BillDiscount": 5344581.6100, "CalendarYear": 297841598.0000, "SKUSELLPRICE": 194150450.4400, "CalendarMonth": 967113.0000, "QuarterOffset": -508751.0000, "TaxableAmount": 169254811.3600, "CalendarQuarter": 373825.0000, "DisplayStockDays": 40179418.0000, "TotalDiscountAmount": 7409713.5600, "stock_age_bucket_code": 429367.0000}
+(1 row)
+
+            object             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      totals                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      
+-------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ mv_sales_detail_enriched_full | {"MRP": 209457020.4000, "BillNo": 93496674961.0000, "SKUKey": 15961770318.0000, "SKUMRP": 209517535.4000, "row_no": 10822683490.0000, "DateKey": 53912716.0000, "SaleQty": 146690.0000, "SizeKey": 215652063.0000, "TaxRate": 1306129.0000, "TimeKey": 2505260.0000, "BrandKey": 800638246.0000, "MobileNo": 1267503324374656.0000, "SaleRate": 194419847.8900, "BillNoKey": 15973486826.0000, "ColourKey": 150027071.0000, "DayOffset": -48872438.0000, "NetAmount": 186740585.3100, "NewBillNo": 93496674961.0000, "Og_BillNo": 1019187628.0000, "TaxAmount": 17485790.3800, "BillLineNo": 304666.0000, "YearOffset": -73598.0000, "CalendarDay": 2275723.0000, "CategoryKey": 4503000.0000, "CustomerKey": 9294033636.0000, "LocationKey": 12197739.0000, "MonthOffset": -1533569.0000, "SupplierKey": 938435321.0000, "BillDiscount": 5344581.6100, "CalendarYear": 297841598.0000, "SKUSELLPRICE": 194150450.4400, "BILLNetAmount": 374603582.5000, "CalendarMonth": 967113.0000, "QuarterOffset": -508751.0000, "TaxableAmount": 169254811.3600, "ProductCodeKey": 7931548190.0000, "SalesPersonKey": 3192239509.0000, "SubCategoryKey": 79951899.0000, "CalendarQuarter": 373825.0000, "DisplayStockDays": 40179418.0000, "BILLNetAmountAsIs": 374563623.0000, "TotalDiscountAmount": 7409713.5600, "stock_age_bucket_code": 429367.0000}
+(1 row)
+
+         object         |                                                                                            totals                                                                                             
+------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ mv_stock_sales_summary | {"sold_qty": 207529.0000, "stock_qty": 40844.0000, "stock_age_days": 2633145.1000, "stock_days_newest": 2530206.0000, "stock_days_oldest": 2804251.0000, "days_since_last_sale": 406356.0000}
+(1 row)
+
+              object              |                                                                                                        totals                                                                                                        
+----------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ mv_store_top_products_full_trend | {"qty": 13725.0000, "netamount": 7593140.0100, "calendar_year": 613745.0000, "quarter_offset": -954.0000, "calendar_quarter": 790.0000, "qty_total_all_time": 98709.0000, "netamount_total_all_time": 52699117.4900}
+(1 row)
+
+            object            |                                                                                                                                                                                                    totals                                                                                                                                                                                                    
+------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ mv_supplier_full_performance | {"avg_selling_price": 330567.0568, "supplier_rank_qty": 36703.0000, "total_qty_all_time": 143542.0000, "cumulative_qty_ratio": 234.4231, "supplier_rank_amount": 36855.0000, "total_amount_all_time": 186584873.4200, "abc_category_qty_order": 631.0000, "qty_contribution_ratio": 1.0000, "cumulative_amount_ratio": 238.2166, "abc_category_amount_order": 649.0000, "amount_contribution_ratio": 1.0000}
+(1 row)
+
+             object             |                                                                                                                                                                                                                                                                      totals                                                                                                                                                                                                                                                                      
+--------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ mv_supplier_monthly_trend_full | {"monthly_qty": 146690.0000, "CalendarYear": 7836602.0000, "CalendarMonth": 24158.0000, "monthly_amount": 186740585.3100, "avg_selling_price": 5036678.5573, "supplier_rank_qty": 369564.0000, "total_qty_all_time": 3206401.0000, "cumulative_qty_ratio": 3038.4942, "supplier_rank_amount": 375196.0000, "total_amount_all_time": 4114238973.5300, "abc_category_qty_order": 7558.0000, "qty_contribution_ratio": 21.8711, "cumulative_amount_ratio": 3117.7656, "abc_category_amount_order": 7965.0000, "amount_contribution_ratio": 22.0319}
+(1 row)
+
+        object         |                                                 totals                                                  
+-----------------------+---------------------------------------------------------------------------------------------------------
+ mv_top_sales_vs_stock | {"week_qty": 257.0000, "month_qty": 10351.0000, "available_qty": 40826.0000, "yesterday_qty": 257.0000}
+(1 row)
+
+                             object                              |                         totals                          
+-----------------------------------------------------------------+---------------------------------------------------------
+ mv_ytd_samedayspy_month_location_cat_brand_supplier_salesp_neta | {"quantity": 140344.0000, "net_amount": 177659821.3100}
+(1 row)
+
+           object           |                        totals                         
+----------------------------+-------------------------------------------------------
+ v_product_sales_stock_long | {"qty": 579009.0000, "months_selected": 1246068.0000}
+(1 row)
+
+
+===== T6b DISTINCT COUNTS on the enriched MVs (common columns) =====
+          object          | locations | products | brands | categories |  min_date  |  max_date  |  net_amount  |  qty   
+--------------------------+-----------+----------+--------+------------+------------+------------+--------------+--------
+ mv_sales_detail_enriched |         5 |     8570 |    167 |          8 | 2025-01-01 | 2026-11-30 | 186740585.31 | 146690
+(1 row)
+
+            object             | locations | products | brands | categories |  min_date  |  max_date  |  net_amount  |  qty   
+-------------------------------+-----------+----------+--------+------------+------------+------------+--------------+--------
+ mv_sales_detail_enriched_full |         5 |     8570 |    167 |          8 | 2025-01-01 | 2026-11-30 | 186740585.31 | 146690
+(1 row)
+
+
+===== T9 OLD MV STILL PRESENT (relkind, populated flag) =====
+                             relname                             | relkind | relispopulated 
+-----------------------------------------------------------------+---------+----------------
+ mv_age_vendors_detail                                           | m       | t
+ mv_customer_bill_level_v2                                       | m       | t
+ mv_customer_summary_v2                                          | m       | t
+ mv_cy_py_month_location_cat_brand_supplier_salesp_netamt_qty    | m       | t
+ mv_daily_qty_netamount_full                                     | m       | t
+ mv_location_stock_sales                                         | m       | t
+ mv_monthly_product_sales_trend                                  | m       | t
+ mv_product_bucket_full_store                                    | m       | t
+ mv_product_kpi_daily_agg                                        | m       | t
+ mv_product_sales_stock_long                                     | m       | t
+ mv_product_sales_stock_window                                   | m       | t
+ mv_sales_detail_enriched                                        | m       | t
+ mv_sales_detail_enriched_full                                   | m       | t
+ mv_stock_sales_summary                                          | m       | t
+ mv_store_top_products_full_trend                                | m       | t
+ mv_supplier_full_performance                                    | m       | t
+ mv_supplier_monthly_trend_full                                  | m       | t
+ mv_top_sales_vs_stock                                           | m       | t
+ mv_ytd_samedayspy_month_location_cat_brand_supplier_salesp_neta | m       | t
+ v_product_sales_stock_long                                      | v       | t
+(20 rows)
+
+
+===== OBJECT DEFINITIONS (shows which enriched MV each one reads: old=mv_sales_detail_enriched, new=_full) =====
+                             object                              | reads_full | reads_old 
+-----------------------------------------------------------------+------------+-----------
+ mv_age_vendors_detail                                           | t          | f
+ mv_customer_bill_level_v2                                       | t          | f
+ mv_customer_summary_v2                                          | f          | f
+ mv_cy_py_month_location_cat_brand_supplier_salesp_netamt_qty    | t          | f
+ mv_daily_qty_netamount_full                                     | t          | f
+ mv_location_stock_sales                                         | t          | f
+ mv_monthly_product_sales_trend                                  | t          | f
+ mv_product_bucket_full_store                                    | t          | f
+ mv_product_kpi_daily_agg                                        | f          | f
+ mv_product_sales_stock_long                                     | f          | f
+ mv_product_sales_stock_window                                   | t          | f
+ mv_sales_detail_enriched                                        | f          | f
+ mv_sales_detail_enriched_full                                   | f          | f
+ mv_stock_sales_summary                                          | t          | f
+ mv_store_top_products_full_trend                                | t          | f
+ mv_supplier_full_performance                                    | t          | f
+ mv_supplier_monthly_trend_full                                  | t          | f
+ mv_top_sales_vs_stock                                           | t          | f
+ mv_ytd_samedayspy_month_location_cat_brand_supplier_salesp_neta | t          | f
+ v_product_sales_stock_long                                      | f          | f
+(20 rows)
+
+
+===== END =====
