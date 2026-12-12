@@ -8,7 +8,33 @@ import {
   CheckCircle,
   Loader2,
   FileText,
+  Download,
 } from "lucide-react";
+
+// How many rows a list shows on screen. The server sends all of them and Export writes all of them.
+const LIST_PREVIEW = 50;
+
+// A cell that starts with = + - @ would be run as a formula when the CSV is opened in Excel,
+// so text like that gets a leading apostrophe. Plain numbers (including negatives) are left alone.
+const csvCell = (value) => {
+  let s = String(value ?? "");
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+};
+
+// Downloads rows (arrays) as a CSV file. A BOM at the start makes Excel read it as UTF-8.
+const downloadCsv = (fileName, headers, rows) => {
+  const lines = [headers, ...rows].map((r) => r.map(csvCell).join(","));
+  const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+};
 
 const UploadExcel = ({ navigate }) => {
 
@@ -27,6 +53,15 @@ const UploadExcel = ({ navigate }) => {
   // ── Stock date popup (stock files only) ───────────────
   const [showDateModal, setShowDateModal] = useState(false);
   const [stockDate, setStockDate]         = useState("");
+
+  // ── Product-code issues popup (Proceed / Reject) ──────
+  // Filled from a 409 {needs_confirmation} response of /upload-excel. Stock files send
+  // product_issues; sales return files send unmatched_bills (return bills whose sale bill
+  // is not in the sales data). Both use the same popup.
+  const [confirmData, setConfirmData]     = useState(null);
+
+  // ── Problems found in the rows of a sales return file (400 {validation_errors}) ──
+  const [validationErrors, setValidationErrors] = useState(null);
 
   // ── Background processing popup state ─────────────────
   // loadId   → returned immediately from /api/upload-excel (202 response)
@@ -70,6 +105,7 @@ const UploadExcel = ({ navigate }) => {
     if (selectedFile && isValid) {
       setFile(selectedFile);
       setMessage(null);
+      setValidationErrors(null);
     } else {
       setFile(null);
       setMessage({ type: "error", text: "Please select a valid Excel or CSV file." });
@@ -113,6 +149,7 @@ const UploadExcel = ({ navigate }) => {
     if (droppedFile && isValid) {
       setFile(droppedFile);
       setMessage(null);
+      setValidationErrors(null);
     } else {
       setFile(null);
       setMessage({ type: "error", text: "Please drop a valid Excel or CSV file." });
@@ -155,17 +192,71 @@ const UploadExcel = ({ navigate }) => {
     uploadFile(stockDate);
   };
 
-  const uploadFile = async (stockAsOf) => {
+  // ── Export of the problem rows shown on screen (all rows, not only the ones listed) ──
+  const exportBaseName = () =>
+    (file?.name || "upload").replace(/\.[^.]+$/, "").replace(/[^\w.-]+/g, "_");
+
+  // File problems: one line per row and column (a missing column has no row number).
+  const exportValidationErrors = () => {
+    const out = [];
+    (validationErrors?.items || []).forEach((p) => {
+      if (!p.rows?.length) out.push(["", p.column, p.issue]);
+      else p.rows.forEach((row) => out.push([row, p.column, p.issue]));
+    });
+    downloadCsv(`${exportBaseName()}_file_problems.csv`, ["Row (first data row = 1)", "Column", "Problem"], out);
+  };
+
+  // Sales return bills whose sale bill is not in the sales data.
+  const exportUnmatchedBills = () => {
+    const out = (confirmData?.unmatched_bills?.items || []).map((it) => [
+      it.return_bill_no, it.return_date, it.sale_bill_no, it.sale_bill_date, it.store,
+    ]);
+    downloadCsv(`${exportBaseName()}_unmatched_bills.csv`,
+      ["Return bill no", "Return date", "Sale bill no", "Sale bill date", "Store"], out);
+  };
+
+  // Stock products with more than one brand or supplier.
+  const exportProductIssues = () => {
+    const out = (confirmData?.product_issues?.items || []).map((it) => [
+      it.product, it.column, (it.values || []).join(" | "),
+    ]);
+    downloadCsv(`${exportBaseName()}_product_issues.csv`, ["Product", "Column", "Values found"], out);
+  };
+
+  // Reject: nothing was saved on the server, so just drop the pending file.
+  const rejectProductIssues = () => {
+    setConfirmData(null);
+    setFile(null);
+    setMessage({ type: "error", text: "Upload cancelled. The file was not loaded." });
+    setIsSuccess(false);
+  };
+
+  // Proceed: send the same file again, confirmed. The server skips the conflicting products
+  // (stock) or the return bills whose sale bill was not found (sales return).
+  const proceedProductIssues = () => {
+    const isReturnConfirm = !!confirmData?.unmatched_bills;
+    setConfirmData(null);
+    if (isReturnConfirm) {
+      uploadFile(null, false, true);
+    } else {
+      uploadFile(stockDate, true);
+    }
+  };
+
+  const uploadFile = async (stockAsOf, confirmProductIssues = false, confirmUnmatched = false) => {
     if (!file || isSubmitting.current) return;
 
     isSubmitting.current = true;
     setLoading(true);
     setMessage(null);
+    setValidationErrors(null);
     setIsSuccess(false);
 
     const formData = new FormData();
     formData.append("excel_file", file);
     if (stockAsOf) formData.append("stock_as_of", stockAsOf);
+    if (confirmProductIssues) formData.append("confirm_product_issues", "true");
+    if (confirmUnmatched) formData.append("confirm_unmatched", "true");
 
     try {
       const response = await api.post("/upload-excel", formData, {
@@ -200,10 +291,16 @@ const UploadExcel = ({ navigate }) => {
       }
 
     } catch (err) {
+      // Products with several brands/suppliers: ask the user instead of showing an error
+      if (err.response?.status === 409 && err.response?.data?.needs_confirmation) {
+        setConfirmData(err.response.data);
+        return;
+      }
       console.error("Upload error:", err);
       const errorText =
         err.response?.data?.error || "An unexpected error occurred during upload.";
       setMessage({ type: "error", text: errorText });
+      setValidationErrors(err.response?.data?.validation_errors || null);
       setIsSuccess(false);
       // Date rejected by the server (missing / future / not later than the last stock date): ask again
       if (err.response?.data?.needs_stock_as_of) setShowDateModal(true);
@@ -286,6 +383,43 @@ const UploadExcel = ({ navigate }) => {
               <XCircle className="w-5 h-5 mr-3" />
             )}
             <span className="font-medium">{message.text}</span>
+          </div>
+        )}
+
+        {/* ── Problems found in the file rows (sales return files): the whole file was rejected ── */}
+        {validationErrors?.items?.length > 0 && (
+          <div className="mb-6 -mt-3 p-4 rounded-xl border border-red-300 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30">
+            <div className="flex items-start justify-between gap-3 mb-2">
+              <p className="text-sm font-semibold text-red-700 dark:text-red-400">
+                Problems found (row 1 is the first data row, the header is not counted):
+              </p>
+              <button
+                type="button"
+                onClick={exportValidationErrors}
+                className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg text-red-700 bg-white border border-red-300 hover:bg-red-100 dark:text-red-300 dark:bg-transparent dark:border-red-500/40 dark:hover:bg-red-500/10"
+              >
+                <Download className="w-4 h-4" />
+                Export
+              </button>
+            </div>
+            <ul className="max-h-56 overflow-y-auto text-sm divide-y divide-red-100 dark:divide-white/10">
+              {validationErrors.items.slice(0, LIST_PREVIEW).map((p, i) => (
+                <li key={i} className="py-1.5 text-gray-800 dark:text-slate-200">
+                  <strong>{p.column}</strong> {p.issue}
+                  {p.count > 0 && (
+                    <span className="text-gray-600 dark:text-slate-400">
+                      {" "}— row{p.count > 1 ? "s" : ""} {p.rows.slice(0, 10).join(", ")}
+                      {p.count > 10 ? ` and ${p.count - 10} more` : ""}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {validationErrors.items.length > LIST_PREVIEW && (
+              <p className="text-xs text-gray-600 dark:text-slate-400 mt-2">
+                … and {validationErrors.items.length - LIST_PREVIEW} more problem(s). Export lists all of them.
+              </p>
+            )}
           </div>
         )}
 
@@ -432,6 +566,102 @@ const UploadExcel = ({ navigate }) => {
                 className="px-4 py-2 rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
               >
                 Upload
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Product-code issues popup: Proceed / Reject ── */}
+      {confirmData && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="product-issues-title"
+        >
+          <div className="w-full max-w-lg bg-white dark:bg-[#1E2129] p-6 rounded-2xl shadow-2xl border border-indigo-100 dark:border-white/10">
+            {confirmData.unmatched_bills ? (
+              <>
+                {/* Sales return file: return bills whose sale bill is not in the sales data */}
+                <h3 id="product-issues-title" className="text-xl font-bold text-indigo-700 dark:text-indigo-300 mb-2">
+                  Sale bills not found
+                </h3>
+                <p className="text-sm text-gray-600 dark:text-slate-300 mb-3">
+                  {confirmData.bills_matched} of {confirmData.bills_total} return bill + sale bill pair(s) match a sale in the sales data.{" "}
+                  {confirmData.unmatched_bills.total} do not. If you <strong>Proceed</strong>, only the
+                  matched returns are loaded and the others are <strong>skipped</strong> (not saved anywhere).{" "}
+                  <strong>Reject</strong> cancels the whole file.
+                </p>
+                <ul className="max-h-48 overflow-y-auto text-sm border border-gray-200 dark:border-white/10 rounded-lg divide-y divide-gray-100 dark:divide-white/10 mb-3">
+                  {confirmData.unmatched_bills.items.slice(0, LIST_PREVIEW).map((it, i) => (
+                    <li key={i} className="px-3 py-2 text-gray-800 dark:text-slate-200">
+                      Return bill <strong>{it.return_bill_no}</strong> ({it.return_date}) → sale bill{" "}
+                      <strong>{it.sale_bill_no}</strong> ({it.sale_bill_date}){" "}
+                      <span className="text-gray-500 dark:text-slate-400">· {it.store}</span>
+                    </li>
+                  ))}
+                </ul>
+                {confirmData.unmatched_bills.items.length > LIST_PREVIEW && (
+                  <p className="text-xs text-gray-500 dark:text-slate-400 mb-3">
+                    … and {confirmData.unmatched_bills.items.length - LIST_PREVIEW} more. Export lists all of them.
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                <h3 id="product-issues-title" className="text-xl font-bold text-indigo-700 dark:text-indigo-300 mb-2">
+                  Product code issues found
+                </h3>
+                <p className="text-sm text-gray-600 dark:text-slate-300 mb-3">
+                  {confirmData.product_issues?.total} product(s) have more than one Brand or Supplier.
+                  If you <strong>Proceed</strong>, the rows of these products are <strong>skipped</strong> and
+                  the rest of the file is loaded. <strong>Reject</strong> cancels the whole upload.
+                </p>
+                <ul className="max-h-48 overflow-y-auto text-sm border border-gray-200 dark:border-white/10 rounded-lg divide-y divide-gray-100 dark:divide-white/10 mb-3">
+                  {(confirmData.product_issues?.items || []).slice(0, LIST_PREVIEW).map((it, i) => (
+                    <li key={i} className="px-3 py-2 text-gray-800 dark:text-slate-200">
+                      <strong>{it.product}</strong>{" "}
+                      <span className="text-gray-500 dark:text-slate-400">
+                        ({it.column}s: {it.values.join(", ")})
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {(confirmData.product_issues?.items || []).length > LIST_PREVIEW && (
+                  <p className="text-xs text-gray-500 dark:text-slate-400 mb-3">
+                    … and {confirmData.product_issues.items.length - LIST_PREVIEW} more. Export lists all of them.
+                  </p>
+                )}
+              </>
+            )}
+            {confirmData.blank_billdate_count > 0 && (
+              <p className="text-sm text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/10 rounded-lg px-3 py-2 mb-3">
+                {confirmData.blank_billdate_count} row(s) have no BillDate and will use 01-01-2025.
+              </p>
+            )}
+            <div className="flex items-center justify-end gap-3 mt-4">
+              <button
+                type="button"
+                onClick={confirmData.unmatched_bills ? exportUnmatchedBills : exportProductIssues}
+                className="mr-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-indigo-700 bg-indigo-50 hover:bg-indigo-100 dark:text-indigo-300 dark:bg-indigo-500/10 dark:hover:bg-indigo-500/20"
+              >
+                <Download className="w-4 h-4" />
+                Export
+              </button>
+              <button
+                type="button"
+                onClick={rejectProductIssues}
+                className="px-4 py-2 rounded-lg text-gray-700 bg-gray-100 hover:bg-gray-200 dark:text-slate-300 dark:bg-white/10 dark:hover:bg-white/20"
+              >
+                Reject
+              </button>
+              <button
+                type="button"
+                onClick={proceedProductIssues}
+                className="px-4 py-2 rounded-lg text-white bg-indigo-600 hover:bg-indigo-700"
+              >
+                Proceed
               </button>
             </div>
           </div>

@@ -429,12 +429,14 @@ function refreshCacheOnReload() {
 }
 
 // ── Date quick options ──────────────────────────────────────
-// A dashboard author switches these on per filter by writing e.g. "presets: day, week, 15d, quarter"
+// A dashboard author switches these on per filter by writing e.g. "presets: 7d, 15d, 30d"
 // in the filter's Description in Superset. No tag = Custom only (the From/To inputs below).
 const DATE_PRESETS = {
   day:     { label: "Last day",     days: 1  },
   week:    { label: "Last week",    days: 7  },
+  "7d":    { label: "Last 7 days",  days: 7  },
   "15d":   { label: "Last 15 days", days: 15 },
+  "30d":   { label: "Last 30 days", days: 30 },
   quarter: { label: "Last quarter", days: 90 },
 };
 

@@ -1162,6 +1162,11 @@ def _parse_billdate_series(s: pd.Series) -> pd.Series:
     out.loc[~iso_like] = pd.to_datetime(s[~iso_like], dayfirst=True, errors='coerce')
     return out
 
+# Handles a Shinde Shoes SALES file (the biggest and most important upload).
+# How it works: 1) cleans the BillDate column and finds the newest date in the file, 2) puts the rows into the staging table,
+# 3) runs the database procedure sp_load_sales_set to move them into the sales tables, 4) runs sp_backup_sales_load to keep a copy,
+# 5) updates the report date offsets (refresh_dimdate_offsets). Any error stops the upload and it is rolled back.
+# Used by: _process_upload_background() in app.py when tenant = shinde_shoes and file type = sales.
 def handle_shinde_shoes(conn, df, tenant_schema, target_table_name, load_id, log_load_error, engine,
                         progress=None):
     """
@@ -1307,6 +1312,16 @@ def handle_shinde_shoes(conn, df, tenant_schema, target_table_name, load_id, log
     ))
     print(f"DEBUG [{tenant_schema}]: sp_load_sales_set done.", flush=True)
 
+    # Save a copy of stg-2 in backup_stg_2_sales, tagged with this load_id
+    # (db/migrations/089_sales_backup_load_id.sql). Same transaction as the load:
+    # if the backup fails, the whole sales load is rolled back.
+    print(f"DEBUG [{tenant_schema}]: Calling sp_backup_sales_load({load_id})...", flush=True)
+    conn.execute(
+        text(f'CALL "{tenant_schema}".sp_backup_sales_load(:load_id)'),
+        {"load_id": load_id}
+    )
+    print(f"DEBUG [{tenant_schema}]: sp_backup_sales_load done.", flush=True)
+
     # ─────────────────────────────────────────────────────────────
     # STEP 5: Refresh date dimension
     # ─────────────────────────────────────────────────────────────
@@ -1369,6 +1384,56 @@ def _check_one_brand_supplier_per_product(df, max_listed=50):
     )
 
 
+STOCK_DEFAULT_BILLDATE = "2025-01-01"   # used when a stock row has no BillDate (shown to users as 01-01-2025)
+
+
+def find_brand_supplier_conflicts(df):
+    """Return [(product, column, names)] for every Product with more than one Brand or Supplier.
+
+    Raises ValueError if Product / Brand / Supplier columns are missing.
+    """
+    needed = ["Product", "Brand", "Supplier"]
+    missing = [c for c in needed if c not in df.columns]
+    if missing:
+        raise ValueError(f"Stock file is missing required column(s): {', '.join(missing)}.")
+
+    work = df[needed].apply(lambda col: col.fillna("").astype(str).str.strip())
+    work = work[work["Product"] != ""]
+
+    problems = []
+    for column in ("Brand", "Supplier"):
+        # Blank values are not counted as a second value; case differences are not errors.
+        values = work[work[column] != ""].assign(_key=lambda d: d[column].str.upper())
+        distinct = values.groupby("Product")["_key"].nunique()
+        for product in distinct[distinct > 1].index:
+            names = sorted(values.loc[values["Product"] == product, column].unique())
+            problems.append((product, column, names))
+
+    problems.sort(key=lambda p: (p[0], p[1]))
+    return problems
+
+
+def count_blank_billdate(df):
+    """Number of rows with a blank BillDate (all rows if the column is missing)."""
+    if "BillDate" not in df.columns:
+        return len(df)
+    return int((df["BillDate"].fillna("").astype(str).str.strip() == "").sum())
+
+
+def fill_blank_billdate(df, default=STOCK_DEFAULT_BILLDATE):
+    """Set blank BillDate cells to the default date; adds the column if the file has none."""
+    if "BillDate" not in df.columns:
+        df["BillDate"] = default
+        return df
+    blank = df["BillDate"].fillna("").astype(str).str.strip() == ""
+    df.loc[blank, "BillDate"] = default
+    return df
+
+
+# Handles a Shinde Shoes STOCK (inventory) file.
+# How it works: turns everything into text, skips products that have more than one brand/supplier (the user already chose Proceed),
+# fills blank BillDate, puts the rows into the staging table, then runs the database procedure sp_process_upload with the stock date.
+# Used by: _process_upload_background() in app.py when tenant = shinde_shoes and file type = inventory.
 def handle_shinde_shoes_stock(
     conn,
     df,
@@ -1400,11 +1465,28 @@ def handle_shinde_shoes_stock(
 
         # ---------------------------------------------------------
         # 1b. One product = one brand + one supplier.
-        # Checked on the file itself, before anything is staged or any
-        # procedure runs. A product with several brands or suppliers is a
-        # data entry error: the whole file is rejected.
+        # upload_excel() already asked the user (Proceed / Reject) when the
+        # file has products with several brands or suppliers. Reaching this
+        # point means the user chose Proceed: those products' rows are left
+        # out so the database check never sees them; the rest of the file loads.
         # ---------------------------------------------------------
-        _check_one_brand_supplier_per_product(df)
+        conflicts = find_brand_supplier_conflicts(df)
+        if conflicts:
+            bad_products = {product for product, _col, _names in conflicts}
+            keep = ~df["Product"].str.strip().isin(bad_products)
+            print(
+                f"DEBUG [shinde_shoes]: Skipping {int((~keep).sum())} row(s) of "
+                f"{len(bad_products)} product(s) with several brands/suppliers",
+                flush=True
+            )
+            df = df[keep].reset_index(drop=True)
+            if df.empty:
+                raise ValueError("No rows left to load after skipping products with several brands or suppliers.")
+
+        # ---------------------------------------------------------
+        # 1c. Blank BillDate -> 01-01-2025
+        # ---------------------------------------------------------
+        fill_blank_billdate(df)
 
         # ---------------------------------------------------------
         # 2. Add load_id
@@ -1484,6 +1566,10 @@ def handle_shinde_shoes_stock(
 # TENANT: shinde_shoes — PURCHASE file  (NEW)
 # ---------------------------------------------------------
 
+# Handles a Shinde Shoes PURCHASE file.
+# How it works: empties the staging table, loads this file's rows into it, then runs sp_process_upload which checks the file date, SKUs and duplicates and saves the purchases by bill date.
+# Purchases do not change stock; stock changes only when a stock file is uploaded.
+# Used by: _process_upload_background() in app.py when tenant = shinde_shoes and file type = purchase.
 def handle_shinde_shoes_purchase(conn, df, tenant_schema, target_table_name, load_id, log_load_error,
                                  progress=None):
     """
@@ -1545,8 +1631,291 @@ def handle_shinde_shoes_purchase(conn, df, tenant_schema, target_table_name, loa
 
 
 # ---------------------------------------------------------
+# TENANT: shinde_shoes — SALES RETURN file
+# File name prefix: shindeshoes_salesreturn (public.tenants, migration 095).
+# Flow (app.py upload_excel + _process_upload_background):
+#   1. preflight_shinde_shoes_sales_return(): before anything is saved
+#        a. validate_sales_return_df()          any problem rejects the whole file
+#        b. check_sales_return_date_order()     per store, only dates after the last loaded return date
+#        c. find_unmatched_sales_return_bills() sale bill (SaleBillNo1 + SaleBillDate1 + store) must exist
+#           in sales; unmatched bills are shown to the user, who chooses Proceed or Reject
+#   2. handle_shinde_shoes_sales_return(): stages the file and calls sp_load_sales_return_set (migration 097),
+#      which loads only the matched rows, then sp_backup_sales_return_load.
+# Tables: migration 095. Match function: 096. Load procedures: 097.
+# ---------------------------------------------------------
+import json
+import re
+
+# Columns the file must have (the sale link and the bill, date, store, product, qty and amount).
+RETURN_REQUIRED_COLUMNS = ["BillNo", "BillDate", "SKU", "SaleBillNo1", "SaleBillDate1",
+                           "LocationName", "TotalQty", "NetAmount"]
+# These must be filled on every row.
+RETURN_NOT_BLANK_COLUMNS = RETURN_REQUIRED_COLUMNS
+RETURN_DATE_COLUMNS      = ["BillDate", "SaleBillDate1"]          # always needed
+RETURN_OPTIONAL_DATES    = ["SaleBillDate", "LastPurDate"]        # checked when filled
+# Types of the staging table "stg-return-1" (migration 095): a bad value would fail the insert.
+RETURN_INT_COLUMNS = ["BillNo", "SaleBillNo1", "Qty", "PackQty", "TotalQty", "DisplayStockDays", "MobileNo"]
+RETURN_NUM_COLUMNS = ["Composite", "MRP", "SaleRate", "ProductDiscountPer", "ProductDiscountAmount", "Rate",
+                      "Amount", "BillDiscount", "RateAfterDiscount", "TotalDiscountAmount", "TaxableAmount",
+                      "TaxRate", "TaxAmount", "NetAmount", "SalesMan1Points", "SalesMan2Points",
+                      "SubCategoryCommission1", "SubCategoryCommission2", "CessAmount", "BillAmount"]
+RETURN_TIME_RE = re.compile(r'^\d{1,2}:\d{2}(:\d{2})?\s*(am|pm)?$', re.IGNORECASE)
+
+
+def read_sales_return_df(file_bytes, file_ext):
+    """The sales return file as text, the way _process_upload_background reads it: every sheet is parsed,
+    the last non-empty one is used (csv has one). Column names are trimmed, empty rows dropped."""
+    import io
+    if file_ext == 'xlsx':
+        xls = pd.ExcelFile(io.BytesIO(file_bytes), engine='openpyxl')
+        frames = [xls.parse(s, dtype=str) for s in xls.sheet_names]
+    elif file_ext == 'csv':
+        frames = [pd.read_csv(io.BytesIO(file_bytes), dtype=str, encoding='utf-8-sig')]
+    else:
+        raise ValueError("Unsupported file format")
+
+    frames = [f for f in frames if not f.empty]
+    if not frames:
+        raise ValueError("Uploaded file contains no data rows.")
+    df = frames[-1]
+    df.columns = [str(c).strip() for c in df.columns]
+    df = df.dropna(how='all').reset_index(drop=True)
+    if df.empty:
+        raise ValueError("Uploaded file contains no data rows.")
+    return df
+
+
+def validate_sales_return_df(df):
+    """Checks every row. Returns a list of problems, each
+        {"column": ..., "issue": ..., "rows": [every row number], "count": number of rows}.
+    Row numbers count the data rows of the file (the first data row is 1, the header is not counted),
+    the same numbering the load procedure uses. An empty list means the file is fine."""
+    missing = [c for c in RETURN_REQUIRED_COLUMNS if c not in df.columns]
+    if missing:
+        return [{"column": c, "issue": "column is missing from the file", "rows": [], "count": 0}
+                for c in missing]
+
+    problems = []
+
+    # Returns a column as clean text (blank for empty cells, spaces removed). Used by the checks below.
+    def text_of(col):
+        return df[col].fillna('').astype(str).str.strip()
+
+    # Records a problem: the column, what is wrong, and which row numbers have it. Used by validate_sales_return_df.
+    def add(col, mask, issue):
+        rows = (mask[mask].index + 1).tolist()
+        if rows:
+            # Every row is sent: the screen shows the first few, the Export button writes them all.
+            problems.append({"column": col, "issue": issue, "rows": rows, "count": len(rows)})
+
+    for col in RETURN_NOT_BLANK_COLUMNS:
+        add(col, text_of(col) == '', "is empty")
+
+    for col in RETURN_DATE_COLUMNS + [c for c in RETURN_OPTIONAL_DATES if c in df.columns]:
+        blank = text_of(col) == ''
+        bad = ~blank & _parse_billdate_series(df[col]).isna()
+        add(col, bad, "is not a valid date (expected DD-MM-YYYY)")
+
+    for col in RETURN_INT_COLUMNS:
+        if col in df.columns:
+            v = text_of(col)
+            add(col, (v != '') & ~v.str.fullmatch(r'-?\d+'), "must be a whole number")
+
+    for col in RETURN_NUM_COLUMNS:
+        if col in df.columns:
+            v = text_of(col)
+            add(col, (v != '') & ~v.str.fullmatch(r'-?\d+(\.\d+)?'), "must be a number")
+
+    sku = text_of("SKU")
+    add("SKU", (sku != '') & ~sku.str.fullmatch(r'\d{12}'),
+        "must be 12 digits (in Excel, format the SKU column as Text)")
+
+    if "Time" in df.columns:
+        t = text_of("Time")
+        add("Time", (t != '') & ~t.apply(lambda x: bool(RETURN_TIME_RE.match(x))),
+            "is not a valid time (for example 3:24 PM)")
+
+    return problems
+
+
+def check_sales_return_date_order(conn, tenant_schema, df):
+    """Same rule as the sales upload, per store: only dates after the last return date already loaded for
+    that store are accepted. (Returns up to the 6th are loaded: the 7th and later are fine, the 5th or 6th
+    is not.) A store with no returns yet accepts any date. Returns a list of messages, empty when fine."""
+    d = pd.DataFrame({
+        "date":  _parse_billdate_series(df["BillDate"]),
+        "store": df["LocationName"].fillna('').astype(str).str.strip(),
+    }).dropna(subset=["date"])
+
+    messages = []
+    for store, grp in d.groupby("store"):
+        if store == '':
+            continue
+        file_min = grp["date"].min().date()
+        db_max = conn.execute(text(f"""
+            SELECT MAX(dd."Fulldate")
+            FROM "{tenant_schema}"."FactSalesReturnMaster" m
+            JOIN "{tenant_schema}"."DimDate"     dd ON dd."DateKey"     = m."DateFrKey"
+            JOIN "{tenant_schema}"."DimLocation" dl ON dl."LocationKey" = m."LocationFrKey"
+            WHERE TRIM(dl."locationName") = :loc
+        """), {"loc": store}).scalar()
+        if db_max is None:
+            continue
+        if hasattr(db_max, "date"):
+            db_max = db_max.date()
+        if file_min <= db_max:
+            messages.append(
+                f"Location '{store}': the file has returns dated {file_min:%d-%m-%Y}, but returns are "
+                f"already loaded up to {db_max:%d-%m-%Y}. Only dates after {db_max:%d-%m-%Y} are accepted."
+            )
+    return messages
+
+
+def check_sales_return_sales_loaded(conn, tenant_schema, df):
+    """The sales for the return dates must already be loaded. Per store, sales have to be loaded up to at
+    least the latest return date in the file (a file with returns of the 5th needs that store's sales up to
+    the 5th or later). It checks "loaded up to", not "has a sale on that exact day": a store can have a day
+    without any sale. Returns a list of messages, empty when fine."""
+    d = pd.DataFrame({
+        "date":  _parse_billdate_series(df["BillDate"]),
+        "store": df["LocationName"].fillna('').astype(str).str.strip(),
+    }).dropna(subset=["date"])
+
+    messages = []
+    for store, grp in d.groupby("store"):
+        if store == '':
+            continue
+        file_max = grp["date"].max().date()
+        sales_max = conn.execute(text(f"""
+            SELECT MAX(dd."Fulldate")
+            FROM "{tenant_schema}"."FactSalesMaster" m
+            JOIN "{tenant_schema}"."DimDate"     dd ON dd."DateKey"     = m."DateFrKey"
+            JOIN "{tenant_schema}"."DimLocation" dl ON dl."LocationKey" = m."LocationFrKey"
+            WHERE TRIM(dl."locationName") = :loc
+        """), {"loc": store}).scalar()
+        if sales_max is None:
+            messages.append(
+                f"Location '{store}': no sales are loaded for this location yet, but the file has returns "
+                f"dated up to {file_max:%d-%m-%Y}. Upload the sales first."
+            )
+            continue
+        if hasattr(sales_max, "date"):
+            sales_max = sales_max.date()
+        if file_max > sales_max:
+            messages.append(
+                f"Location '{store}': the file has returns dated up to {file_max:%d-%m-%Y}, but sales are "
+                f"loaded only up to {sales_max:%d-%m-%Y}. Upload the sales up to {file_max:%d-%m-%Y} first."
+            )
+    return messages
+
+
+def find_unmatched_sales_return_bills(conn, tenant_schema, df):
+    """Looks each return up in the sales data (fn_match_sales_return_bills, migration 096): the original
+    sale is found by SaleBillNo1 + SaleBillDate1 + store. Read-only.
+    Returns {"rows_total", "rows_matched", "bills_total", "bills_matched",
+             "unmatched_bills": [{return_bill_no, return_date, sale_bill_no, sale_bill_date, store}, ...]}
+    where a bill is one return bill (store + date + BillNo)."""
+    d = pd.DataFrame({
+        "return_bill_no": df["BillNo"].fillna('').astype(str).str.strip().astype(int),
+        "return_date":    _parse_billdate_series(df["BillDate"]).dt.date,
+        "sale_bill_no":   df["SaleBillNo1"].fillna('').astype(str).str.strip().astype(int),
+        "sale_date":      _parse_billdate_series(df["SaleBillDate1"]).dt.date,
+        "store":          df["LocationName"].fillna('').astype(str).str.strip(),
+    })
+
+    pairs = d[["sale_bill_no", "sale_date", "store"]].drop_duplicates()
+    payload = [{"sale_bill_no": int(r.sale_bill_no), "sale_bill_date": r.sale_date.isoformat(), "store": r.store}
+               for r in pairs.itertuples(index=False)]
+    found = conn.execute(text(f"""
+        SELECT sale_bill_no, sale_bill_date, store, sale_bill_key
+        FROM   "{tenant_schema}".fn_match_sales_return_bills(CAST(:j AS jsonb))
+    """), {"j": json.dumps(payload)}).all()
+    matched = {(int(r[0]), r[1], r[2]) for r in found if r[3] is not None}
+
+    d["matched"] = [(a, b, c) in matched for a, b, c in zip(d["sale_bill_no"], d["sale_date"], d["store"])]
+
+    # The sale link is per line (migration 098): one return bill can hold lines bought on different sale
+    # bills. A "bill" here is one return bill + the sale bill it points to, so a return bill with two sales
+    # counts twice and each sale that is not found is listed on its own.
+    bills = d.drop_duplicates(subset=["store", "return_date", "return_bill_no", "sale_bill_no", "sale_date"])
+    unmatched = bills[~bills["matched"]]
+    return {
+        "rows_total":    int(len(d)),
+        "rows_matched":  int(d["matched"].sum()),
+        "bills_total":   int(len(bills)),
+        "bills_matched": int(bills["matched"].sum()),
+        "unmatched_bills": [
+            {"return_bill_no": int(r.return_bill_no),
+             "return_date":    r.return_date.strftime('%d-%m-%Y'),
+             "sale_bill_no":   int(r.sale_bill_no),
+             "sale_bill_date": r.sale_date.strftime('%d-%m-%Y'),
+             "store":          r.store}
+            for r in unmatched.itertuples(index=False)
+        ],
+    }
+
+
+def preflight_shinde_shoes_sales_return(file_bytes, file_ext, tenant_schema, engine):
+    """Everything that is checked before a sales return upload is queued. Nothing is saved.
+    Returns one of
+        {"problems": [...]}      the file has problems (validate_sales_return_df): reject it
+        {"date_errors": [...]}   a store's dates are not after its last loaded return date: reject it
+        {"match": {...}}         the file is fine; the sale-bill match result (find_unmatched_sales_return_bills)
+    The caller decides what to do with unmatched bills (ask the user to Proceed or Reject)."""
+    df = read_sales_return_df(file_bytes, file_ext)
+
+    problems = validate_sales_return_df(df)
+    if problems:
+        return {"problems": problems}
+
+    with engine.connect() as conn:
+        # Both date checks run, so the user sees every date problem at once.
+        date_errors = (check_sales_return_date_order(conn, tenant_schema, df)
+                       + check_sales_return_sales_loaded(conn, tenant_schema, df))
+        if date_errors:
+            return {"date_errors": date_errors}
+        return {"match": find_unmatched_sales_return_bills(conn, tenant_schema, df)}
+
+
+def handle_shinde_shoes_sales_return(conn, df, tenant_schema, target_table_name, load_id, log_load_error,
+                                     engine=None, progress=None):
+    """Background part of a sales return upload (the preflight above already checked the file and the user
+    confirmed any unmatched bills). Stages the file, then sp_load_sales_return_set loads the rows whose sale
+    bill exists and skips the rest, then sp_backup_sales_return_load copies what was loaded.
+    Returns no dashboard refresh: no materialized view reads returns yet (REFRESH_SCOPE_BY_FILE_TYPE)."""
+    report = progress or (lambda step: None)
+    report('CheckingDates')
+
+    # Dates to DD-MM-YYYY text (csv text and Excel date cells both), as the sales upload does.
+    for col in ["BillDate", "SaleBillDate1", "SaleBillDate", "LastPurDate"]:
+        if col in df.columns:
+            df[col] = _parse_billdate_series(df[col]).dt.strftime('%d-%m-%Y')
+
+    # Same date rules as the preflight, inside the load transaction.
+    date_errors = (check_sales_return_date_order(conn, tenant_schema, df)
+                   + check_sales_return_sales_loaded(conn, tenant_schema, df))
+    if date_errors:
+        error_msg = "Upload blocked — " + " | ".join(date_errors)
+        log_load_error(conn=conn, load_id=load_id, error_message=error_msg,
+                       row_number=None, column_name='BillDate')
+        raise ValueError(error_msg)
+
+    report('LoadingRows')
+    conn.execute(text(f'TRUNCATE TABLE "{tenant_schema}"."{target_table_name}" RESTART IDENTITY'))
+    df.to_sql(target_table_name, con=conn, schema=tenant_schema, if_exists='append', index=False)
+    print(f"DEBUG [{tenant_schema}]: Inserted {len(df)} sales return rows into {target_table_name}.", flush=True)
+
+    report('SavingReturns')
+    conn.execute(text(f'CALL "{tenant_schema}".sp_load_sales_return_set(:load_id)'), {"load_id": load_id})
+    conn.execute(text(f'CALL "{tenant_schema}".sp_backup_sales_return_load(:load_id)'), {"load_id": load_id})
+    print(f"DEBUG [{tenant_schema}]: sales return load done.", flush=True)
+
+
+# ---------------------------------------------------------
 # TENANT: apparel_store
 # ---------------------------------------------------------
+# Handles an 'apparel_sales' file: reads each row (skips rows with no Sale ID), maps Excel column names to table columns and inserts them with the load_id.
+# Used by: _process_upload_background() in app.py when tenant = apparel_sales.
 def handle_apparel_store(conn, df_original, tenant_schema, load_id, log_load_error):
 
     df_original = df_original.dropna(how='all')
@@ -1602,6 +1971,8 @@ def handle_apparel_store(conn, df_original, tenant_schema, load_id, log_load_err
 # TENANT: sales_data (siddhesh)
 # ---------------------------------------------------------
 
+# Handles a 'siddhesh' client-orders file: makes column names lower case, cleans the date and number columns and inserts the rows into the target table.
+# Used by: _process_upload_background() in app.py when tenant = siddhesh.
 def handle_client_orders(conn, df, tenant_schema, target_table_name, load_id, log_load_error):
     import re
     from datetime import datetime
@@ -1612,6 +1983,7 @@ def handle_client_orders(conn, df, tenant_schema, target_table_name, load_id, lo
     if "date" not in df.columns:
         raise Exception("❌ date column missing in Excel")
 
+    # Reads a date like 31-12-2026 (also accepts / or 2026-12-31) and returns a real date. Returns None if it cannot read it.
     def parse_date_dd_mm_yyyy(val):
         if val is None:
             return None
@@ -1637,6 +2009,7 @@ def handle_client_orders(conn, df, tenant_schema, target_table_name, load_id, lo
             print(f"⚠️  parse_date_dd_mm_yyyy: Unrecognized date format '{val}' → NULL", flush=True)
             return None
 
+    # Cleans a number from Excel (also adds simple sums like '10+5') and converts it to int or float. Returns None if it is empty or wrong.
     def clean_numeric(val, cast_type):
         if val is None:
             return None
@@ -1694,6 +2067,9 @@ def handle_client_orders(conn, df, tenant_schema, target_table_name, load_id, lo
 # ---------------------------------------------------------
 # TENANT: tally_data (Tally Export — sales_vouchers shape)
 # ---------------------------------------------------------
+# Handles a 'tally_data' file (Tally sales export).
+# How it works: cleans dates and numbers, picks the mobile numbers, PIN code, city and state out of the address text, then inserts the rows into the target table.
+# Used by: _process_upload_background() in app.py when tenant = tally_data.
 def handle_tally_sales(conn, df_original, tenant_schema, target_table_name, load_id, log_load_error):
     import re
     from datetime import datetime
@@ -1708,6 +2084,7 @@ def handle_tally_sales(conn, df_original, tenant_schema, target_table_name, load
     if "Date" not in df.columns:
         raise Exception("❌ 'Date' column missing in Excel")
 
+    # Reads a date from the Tally file (accepts 31-12-2026 and 2026-12-31). Returns None if it cannot.
     def parse_date(val):
         if val is None:
             return None
@@ -1724,6 +2101,7 @@ def handle_tally_sales(conn, df_original, tenant_schema, target_table_name, load
             print(f"⚠️  parse_date: Unrecognized format '{val}' → NULL", flush=True)
             return None
 
+    # Cleans a number (removes commas) and converts it to float or int. Returns None if empty or wrong.
     def clean_numeric(val, cast_type=float):
         if val is None:
             return None
@@ -1735,6 +2113,7 @@ def handle_tally_sales(conn, df_original, tenant_schema, target_table_name, load
         except Exception:
             return None
 
+    # Finds up to two mobile numbers inside the address text.
     def extract_mobile_numbers(address_str):
         if not address_str:
             return None, None
@@ -1744,12 +2123,14 @@ def handle_tally_sales(conn, df_original, tenant_schema, target_table_name, load
         mobile_2 = numbers[1] if len(numbers) > 1 else None
         return mobile_1, mobile_2
 
+    # Finds the 6 digit PIN code inside the address text.
     def extract_pin(address_str):
         if not address_str:
             return None
         match = re.search(r'\b(\d{6})\b', str(address_str))
         return match.group(1) if match else None
 
+    # Finds the city and the state inside the address text.
     def extract_city_state(address_str):
         if not address_str:
             return None, None
@@ -1837,6 +2218,9 @@ def handle_tally_sales(conn, df_original, tenant_schema, target_table_name, load
 # TENANT: tally_data2
 # ---------------------------------------------------------
 
+# Handles a 'tally_data2' file (second version of the Tally sales export).
+# Same idea as handle_tally_sales: cleans dates, takes phone numbers, pincode and state from the Buyer Address, and inserts the rows.
+# Used by: _process_upload_background() in app.py when tenant = tally_data2.
 def handle_tally_sales_v2(conn, df_original, tenant_schema, target_table_name, load_id, log_load_error):
     import re
     import pandas as pd
@@ -1849,6 +2233,7 @@ def handle_tally_sales_v2(conn, df_original, tenant_schema, target_table_name, l
 
     print(f"DEBUG Columns: {df.columns.tolist()}", flush=True)
 
+    # Reads a date from the file (accepts 31-12-2026 and 2026-12-31). Returns None if it cannot.
     def parse_date(val):
         if val is None:
             return None
@@ -1865,12 +2250,14 @@ def handle_tally_sales_v2(conn, df_original, tenant_schema, target_table_name, l
             print(f"⚠️  parse_date: Unrecognized format '{val}' → NULL", flush=True)
             return None
 
+    # Finds the 6 digit pincode in the address.
     def extract_pincode(address):
         if not address:
             return None
         match = re.search(r'\b\d{6}\b', str(address))
         return match.group(0) if match else None
 
+    # Finds up to two 10 digit phone numbers in the address.
     def extract_phones(address):
         if not address:
             return None, None
@@ -1880,6 +2267,7 @@ def handle_tally_sales_v2(conn, df_original, tenant_schema, target_table_name, l
             numbers[1] if len(numbers) > 1 else None
         )
 
+    # Finds the state name written after the pincode in the address.
     def extract_state(address):
         if not address:
             return None
@@ -1976,6 +2364,9 @@ def handle_tally_sales_v2(conn, df_original, tenant_schema, target_table_name, l
 # TENANT: accrec (Accounts Receivable invoices)
 # ---------------------------------------------------------
 
+# Handles an 'accrec' (accounts receivable) file.
+# How it works: checks that the needed columns exist (Invoice No., Date, Party Name, Amount), renames Excel columns to table columns, cleans dates and amounts, then inserts the rows.
+# Used by: _process_upload_background() in app.py when tenant = accrec.
 def handle_accrec(conn, df, tenant_schema, target_table_name, load_id, log_load_error):
     import re
     from datetime import datetime
@@ -2032,6 +2423,7 @@ def handle_accrec(conn, df, tenant_schema, target_table_name, load_id, log_load_
             df["invoice_date"], dayfirst=True, errors="coerce"
         ).dt.date
 
+    # Cleans an amount: removes the rupee sign, commas and spaces and converts it to a number. Returns None if it is empty or wrong.
     def clean_amount(val):
         if val is None:
             return None

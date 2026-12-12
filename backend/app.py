@@ -2736,6 +2736,8 @@ from pathlib import Path
 import io
 import re
 from tenants_handler import handle_client_orders, handle_shinde_shoes, handle_apparel_store, handle_shinde_shoes_stock, handle_shinde_shoes_purchase, handle_tally_sales,handle_tally_sales_v2, handle_accrec
+from tenants_handler import find_brand_supplier_conflicts, count_blank_billdate
+from tenants_handler import handle_shinde_shoes_sales_return, preflight_shinde_shoes_sales_return
 from db_utils import log_load_error
 from datetime import datetime
 import threading
@@ -2803,6 +2805,8 @@ CORS(app,
 # Help to get exact Colour to superset tableau colour scheme
 #---------------------------------------------------------------------
 
+# Turns a Superset colour value (like #fff, rgb(1,2,3) or the word 'success') into a plain hex colour.
+# Used when building chart data so the frontend always gets a colour it can draw.
 def resolve_color_scheme(raw):
     """
     Resolves a Superset colorScheme value to a hex string.
@@ -2867,6 +2871,8 @@ if DATABASE_URL:
 
 ALLOWED_EXTENSIONS = {'xlsx', 'csv'}
 
+# Checks that an uploaded file name ends with .xlsx or .csv. Anything else is refused.
+# Used by the Excel upload endpoint and the other upload routes.
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
@@ -2962,6 +2968,8 @@ def superset_get_result(path, access_token, timeout=10, cache=True):
     return 200, result
 
 
+# Deletes the cached Superset dashboard/chart definitions we keep in Redis.
+# Used by 'clear cache' and the page-reload refresh so edits made in Superset show up straight away.
 def clear_superset_meta_cache():
     deleted = 0
     for key in _meta_redis.scan_iter(META_CACHE_PREFIX + "*", count=500):
@@ -2973,6 +2981,9 @@ def clear_superset_meta_cache():
 _token_cache = {"access_token": None, "expires_at": 0}
 TOKEN_SAFETY_MARGIN = 60  # seconds — refresh a bit before it actually expires
 
+# Gets a login token for the Superset API. The token is remembered for about 55 minutes so we do not log in on every call.
+# force_refresh=True forces a new login (used when Superset says the old token is no longer valid).
+# Used by almost every route that talks to Superset.
 def get_superset_access_token(force_refresh=False):
     now = time.time()
     # If we already have a token that isn't about to expire, reuse it
@@ -3001,6 +3012,8 @@ def get_superset_access_token(force_refresh=False):
         print(f"Error getting Superset token: {e}")
         return None
 
+# Asks Superset for the list of all dashboards (first 100). Returns an empty list if something goes wrong.
+# Used by the /api/dashboards route.
 def get_all_dashboards_from_superset(access_token):
     try:
         query    = {"page": 0, "page_size": 100}
@@ -3018,6 +3031,9 @@ def get_all_dashboards_from_superset(access_token):
         return []
 
 
+# Keeps only the dashboards this user is allowed to see, using the user's role.
+# Admin sees everything. A dashboard with no roles is open to all. Otherwise a role must match.
+# Used by the /api/dashboards route.
 def filter_dashboards_by_user_roles(dashboards, user_roles):
     if not user_roles:
         return []
@@ -3039,10 +3055,14 @@ def filter_dashboards_by_user_roles(dashboards, user_roles):
     return filtered
 
 
+# Finds the 'embedded' id (uuid) of each dashboard, which the frontend needs to show it inside our page.
+# Looks up several dashboards at the same time to be faster. Dashboards that are not embedded are dropped.
+# Used by the /api/dashboards route.
 def get_embedded_dashboard_uuid(filtered_dashboard_list, access_token):
     if not filtered_dashboard_list:
         return []
 
+    # Fetches the embedded uuid of one dashboard (None if it has none).
     def fetch_embedded(dashboard_id):
         try:
             status, result_data = superset_get_result(
@@ -3066,8 +3086,11 @@ def get_embedded_dashboard_uuid(filtered_dashboard_list, access_token):
     return embedded_dashboards
 
 
+# Decorator that protects a route: if the user is not logged in, it returns 401 and the route does not run.
+# Put @login_required under @app.route on every route that needs a login.
 def login_required(f):
     from functools import wraps
+    # The wrapper that does the actual login check for login_required.
     @wraps(f)
     def decorated_function(*args, **kwargs):
         if 'user' not in session:
@@ -3155,6 +3178,9 @@ def activity_heartbeat():
 # ---------------------------------------------------------
 # AUTH ROUTES
 # ---------------------------------------------------------
+# Login route. Checks the email and password, then saves the user's details (name, role, tenant, upload access, etc.) in the session.
+# Also starts the activity tracking for this login and a fresh chart cache id.
+# Called by the login page of the frontend.
 @app.route("/api/login", methods=["POST"])
 def login():
     data     = request.get_json()
@@ -3222,6 +3248,8 @@ def login():
         return jsonify({"error": "Server error during login"}), 500
 
 
+# Logout route. Clears this user's cached chart data, closes the activity record and empties the session.
+# Called when the user presses Logout.
 @app.route("/api/logout", methods=["POST"])
 def logout():
     removed = clear_session_chart_cache()   # this login's cached chart data
@@ -3231,6 +3259,8 @@ def logout():
     return jsonify({"success": True}), 200
 
 
+# Tells the frontend whether the user is still logged in (and who they are).
+# Called when the app opens or the page is reloaded.
 @app.route("/api/check-auth", methods=["GET"])
 def check_auth():
     if 'user' in session:
@@ -3251,6 +3281,10 @@ def check_auth():
 # Upload-Excel API
 # ---------------------------------------------------------
 
+# Main upload route for Excel/CSV files, used by every tenant.
+# It checks the file, finds the tenant setting by file-name prefix, runs the extra checks (stock date, sales return), creates a load record and starts the real work in a background thread.
+# Returns right away (202) with a load_id; the frontend then polls /api/upload-status/<load_id>.
+# Called by the Upload popup (UploadExcel.jsx).
 @app.route('/api/upload-excel', methods=['POST'])
 @login_required
 def upload_excel():
@@ -3373,6 +3407,9 @@ def upload_excel():
         elif "purchase" in file_prefix_lower:
             file_type = "purchase"
 
+        elif "return" in file_prefix_lower:
+            file_type = "sales_return"
+
         else:
             file_type = "sales"
 
@@ -3433,6 +3470,99 @@ def upload_excel():
                 }), 400
 
             print(f"DEBUG: Stock as of     : {stock_as_of}", flush=True)
+
+            # ---------------------------------------------------------
+            # Products with several brands/suppliers: ask the user before
+            # anything is saved. Proceed (confirm_product_issues=true) loads
+            # the file without those products; Reject just drops the upload.
+            # ---------------------------------------------------------
+            confirmed = (request.form.get('confirm_product_issues') or '').strip().lower() == 'true'
+            if not confirmed:
+                try:
+                    stock_df = _read_stock_preflight_df(file_bytes, file_ext)
+                    conflicts = find_brand_supplier_conflicts(stock_df)
+                    blank_billdate = count_blank_billdate(stock_df)
+                except Exception as pre_err:
+                    # Unreadable file / missing columns: report now instead of failing later in the background job.
+                    r.delete(lock_key)
+                    return jsonify({"success": False, "error": _user_error_message(pre_err)}), 400
+
+                if conflicts:
+                    r.delete(lock_key)
+                    # Every product is sent (not just the first 50): the screen lists the
+                    # first rows, the Export button writes all of them.
+                    return jsonify({
+                        "success": False,
+                        "needs_confirmation": True,
+                        "error": "Some products have more than one Brand or Supplier.",
+                        "product_issues": {
+                            "total": len(conflicts),
+                            "items": [
+                                {"product": p, "column": c, "values": names}
+                                for p, c, names in conflicts
+                            ],
+                        },
+                        "blank_billdate_count": blank_billdate,
+                    }), 409
+
+        # -------------------------------------------------------------
+        # Sales return files are checked before anything is saved:
+        #   1. any problem in the rows rejects the whole file (400 + the list of problems)
+        #   2. per store, only dates after the last loaded return date are accepted (400)
+        #   3. every return must point to a sale bill that exists in sales. If some do not, the
+        #      user is asked first (409): Proceed (confirm_unmatched=true) loads the matched
+        #      rows only, Reject just drops the upload. If none match, the file is rejected (400).
+        # -------------------------------------------------------------
+        if tenant_name == "shinde_shoes" and file_type == "sales_return":
+            try:
+                pre = preflight_shinde_shoes_sales_return(file_bytes, file_ext, tenant_schema, engine)
+            except Exception as pre_err:
+                r.delete(lock_key)
+                return jsonify({"success": False, "error": _user_error_message(pre_err)}), 400
+
+            if pre.get("problems"):
+                r.delete(lock_key)
+                problems = pre["problems"]
+                return jsonify({
+                    "success": False,
+                    "error": f"The file has {len(problems)} problem(s). Nothing was saved. "
+                             f"Fix the file and upload it again.",
+                    "validation_errors": {"total": len(problems), "items": problems},
+                }), 400
+
+            if pre.get("date_errors"):
+                r.delete(lock_key)
+                return jsonify({
+                    "success": False,
+                    "error": "Upload blocked — " + " | ".join(pre["date_errors"]),
+                }), 400
+
+            match = pre["match"]
+            if match["rows_matched"] == 0:
+                r.delete(lock_key)
+                return jsonify({
+                    "success": False,
+                    "error": "None of the return bills matches a sale bill in the sales data "
+                             "(SaleBillNo1 + SaleBillDate1 + store). Upload the sales first, "
+                             "then the returns. Nothing was saved.",
+                }), 400
+
+            confirmed = (request.form.get('confirm_unmatched') or '').strip().lower() == 'true'
+            if match["unmatched_bills"] and not confirmed:
+                r.delete(lock_key)
+                return jsonify({
+                    "success": False,
+                    "needs_confirmation": True,
+                    "error": "Some return bills do not match a sale bill in the sales data.",
+                    "unmatched_bills": {
+                        "total": len(match["unmatched_bills"]),
+                        "items": match["unmatched_bills"],   # all of them, the screen shows the first rows
+                    },
+                    "bills_total":   match["bills_total"],
+                    "bills_matched": match["bills_matched"],
+                    "rows_total":    match["rows_total"],
+                    "rows_matched":  match["rows_matched"],
+                }), 409
 
         with engine.connect() as load_conn:
             load_id = load_conn.execute(text("""
@@ -3506,6 +3636,32 @@ LOAD_STATUS_UPDATE_SQL = text("""
     WHERE  id = :lid
 """)
 
+# Read The Stock file
+def _read_stock_preflight_df(file_bytes, file_ext):
+    """Product / Brand / Supplier / BillDate columns of a stock file, as text, for the
+    Proceed/Reject check done before the upload is queued. Uses the last non-empty
+    sheet, like the background job."""
+    wanted = {"Product", "Brand", "Supplier", "BillDate"}
+
+    # Small helper: says whether a column name is one of the 4 columns we need to read (Product, Brand, Supplier, BillDate).
+    def pick(col):
+        return str(col).strip() in wanted
+
+    if file_ext == 'xlsx':
+        xls = pd.ExcelFile(io.BytesIO(file_bytes), engine='openpyxl')
+        frames = [xls.parse(s, dtype=str, usecols=pick) for s in xls.sheet_names]
+    elif file_ext == 'csv':
+        frames = [pd.read_csv(io.BytesIO(file_bytes), dtype=str, encoding='utf-8-sig', usecols=pick)]
+    else:
+        raise ValueError("Unsupported file format")
+
+    frames = [f for f in frames if not f.empty]
+    if not frames:
+        raise ValueError("Uploaded file contains no data rows.")
+    df = frames[-1]
+    df.columns = [str(c).strip() for c in df.columns]
+    return df.dropna(how='all').reset_index(drop=True)
+
 
 def _user_error_message(exc):
     """Plain message for the upload popup. For database errors this is the
@@ -3518,19 +3674,21 @@ def _user_error_message(exc):
 
 # Which materialized views each upload type must refresh (shinde_shoes). Checked
 # against the tables every view reads:
-#   sales     -> every view reads sales data          -> 'all'   (all 17 views)
-#   inventory -> only the stock snapshot changes; just 4 views read it -> 'stock'
+#   sales     -> every view reads sales data          -> 'all'   (every view)
+#   inventory -> only the stock snapshot changes; just 6 views read it -> 'stock'
 #   purchase  -> no materialized view reads purchase data (v_purchase_daily is a
 #                plain view, always current) -> no refresh
-# 'all' and 'stock' are the scopes of refresh_all_mvs(p_scope).
-REFRESH_SCOPE_BY_FILE_TYPE = {"sales": "all", "inventory": "stock"}
-STOCK_SCOPE_VIEW_COUNT     = 4   # views refreshed by scope 'stock' (progress bar total)
+#   sales_return -> only mv_sales_return_detail_enriched_full and mv_sales_return_cy_py read returns -> 'sales_return'
+# 'all', 'stock' and 'sales_return' are the scopes of refresh_all_mvs(p_scope).
+REFRESH_SCOPE_BY_FILE_TYPE = {"sales": "all", "inventory": "stock", "sales_return": "sales_return"}
+STOCK_SCOPE_VIEW_COUNT     = 6   # views refreshed by scope 'stock' (progress bar total)
+SALES_RETURN_SCOPE_VIEW_COUNT = 2   # views refreshed by scope 'sales_return' (progress bar total)
 
 
 def refresh_views_after_commit(tenant_schema, load_id=None, scope="all"):
     """Refresh the tenant's materialized views in their own autocommit
-    transaction, after the uploaded data is committed. scope is 'all' or
-    'stock' (see REFRESH_SCOPE_BY_FILE_TYPE)."""
+    transaction, after the uploaded data is committed. scope is 'all',
+    'stock' or 'sales_return' (see REFRESH_SCOPE_BY_FILE_TYPE)."""
     with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as rc:
         # proc_run_log: the refresh's run row gets this load id. Session-level
         # (autocommit has no surrounding transaction), so it is reset afterwards.
@@ -3633,6 +3791,9 @@ def _mark_load_failed(load_id, error_message, exc=None, tenant_schema=None):
 # ════════════════════════════════════════════════════════
 #  BACKGROUND THREAD FUNCTION
 # ════════════════════════════════════════════════════════
+# Does the slow part of an upload in the background: reads the file, calls the right handler for the tenant, saves, refreshes the dashboard views, clears caches, and takes a backup.
+# If anything fails it rolls back, records the error and marks the load as Fail. The upload lock is always released at the end.
+# Started as a thread by upload_excel().
 def _process_upload_background(
     file_bytes,
     file_ext,
@@ -3653,6 +3814,8 @@ def _process_upload_background(
     redis_client = redis.from_url(REDIS_URL)
     r = redis_client
 
+    # Updates the status (and optionally the row count) of this upload in load_master so the progress bar can show it.
+    # It commits straight away so the frontend sees progress while the main work is still running.
     def update_status(new_status, row_count=None):
         try:
             with engine.connect() as sc:
@@ -3751,6 +3914,13 @@ def _process_upload_background(
                 #-------------------------------------------------------------
                 if tenant_name == "shinde_shoes" and file_type == "sales":
                     handle_shinde_shoes(
+                        conn, df, tenant_schema, target_table_name,
+                        load_id, log_load_error, engine,
+                        progress=update_status
+                    )
+
+                elif tenant_name == "shinde_shoes" and file_type == "sales_return":
+                    handle_shinde_shoes_sales_return(
                         conn, df, tenant_schema, target_table_name,
                         load_id, log_load_error, engine,
                         progress=update_status
@@ -3894,7 +4064,7 @@ def _process_upload_background(
 
                 # Sales and stock files refresh the views once the data is committed,
                 # only the views that read the changed data (REFRESH_SCOPE_BY_FILE_TYPE):
-                # sales -> all views, stock -> the 4 stock views, purchase -> none
+                # sales -> all views, stock -> the 5 stock views, sales return -> the return view, purchase -> none
                 # (a failed upload never gets here).
                 refresh_scope = REFRESH_SCOPE_BY_FILE_TYPE.get(file_type)
                 needs_view_refresh = (
@@ -3988,7 +4158,9 @@ _backup_locks         = {}
 _backup_locks_guard   = threading.Lock()
 
 
+# Stores backup files on this server's disk. A different class (for example for cloud storage) can be added later with the same save() method.
 class LocalBackupStorage:
+    # Remembers the folder where backups are kept.
     def __init__(self, base_dir):
         self.base_dir = Path(base_dir)
 
@@ -4001,6 +4173,8 @@ class LocalBackupStorage:
         return str(target)
 
 
+# Returns the object that stores backups, chosen by the BACKUP_STORAGE setting (only 'local' for now).
+# Used by backup_schema().
 def get_backup_storage():
     if BACKUP_STORAGE == "local":
         return LocalBackupStorage(BACKUP_DIR)
@@ -4068,6 +4242,7 @@ def backup_schema(database_url, schema, load_id=None):
 
 def backup_schema_async(database_url, schema, load_id=None):
     """Fire-and-forget backup used after a successful upload; never raises."""
+    # The function that runs in the background thread: takes the backup and only prints a message if it fails (never crashes the upload).
     def run():
         try:
             info = backup_schema(database_url, schema, load_id)
@@ -4110,6 +4285,7 @@ UPLOAD_STEPS = {
     "LoadingRows":      (35,  "Loading the file rows..."),
     "SavingSales":      (50,  "Processing the data..."),
     "UpdatingDates":    (62,  "Updating report dates..."),
+    "SavingReturns":    (50,  "Matching returns to sales and saving them..."),
     "SavingStockCount": (55,  "Checking the file date and stock rows, and updating stock..."),
     "SavingPurchases":  (55,  "Checking the file date and bills, and saving purchases..."),
     "Saving":           (78,  "Saving everything to the database..."),
@@ -4150,6 +4326,8 @@ def _refresh_progress(conn, tenant_schema, refreshing_since, load_id=None):
             """), {"lid": load_id}).scalar() if load_id is not None else None
             if scope == "stock":
                 total = STOCK_SCOPE_VIEW_COUNT
+            elif scope == "sales_return":
+                total = SALES_RETURN_SCOPE_VIEW_COUNT
             return int(prog[0] or 0), total
     except Exception as e:
         print(f"DEBUG: refresh progress lookup failed: {e}", flush=True)
@@ -4159,6 +4337,9 @@ def _refresh_progress(conn, tenant_schema, refreshing_since, load_id=None):
 # ════════════════════════════════════════════════════════
 #  POLL ENDPOINT — frontend calls every 3 seconds
 # ════════════════════════════════════════════════════════
+# Progress route. Returns the status, percent and message of one upload.
+# While the dashboards are refreshing it shows live progress. On failure it returns the saved error message.
+# Called by the frontend every 3 seconds during an upload.
 @app.route('/api/upload-status/<int:load_id>', methods=['GET'])
 @login_required
 def upload_status(load_id):
@@ -4214,6 +4395,9 @@ def upload_status(load_id):
     }), 200
 
 
+# Returns the dashboards the logged-in user can open, each with its embedded id and category.
+# Only 'Published' dashboards are shown, filtered by the user's role. Category falls back to 'General'.
+# Called by the dashboard list page of the frontend.
 @app.route("/api/dashboards", methods=["GET"])
 @login_required
 def get_filtered_dashboards():
@@ -4272,6 +4456,8 @@ def get_filtered_dashboards():
         return jsonify({"error": str(e)}), 500
 
 
+# Creates a short-lived (1 hour) guest token so the frontend can show an embedded Superset dashboard.
+# Called by the frontend before it opens a dashboard.
 @app.route("/api/guest-token", methods=["GET"])
 @login_required
 def generate_guest_token():
@@ -4303,6 +4489,8 @@ def generate_guest_token():
         return jsonify({"error": "Failed to encode token"}), 500
 
 
+# Returns the logo link and brand name of the logged-in user's company.
+# Called by the frontend header.
 @app.route("/api/branding", methods=["GET"])
 @login_required
 def get_branding():
@@ -4343,6 +4531,7 @@ def get_branding_logo():
     if not tenant_id:
         return jsonify({"error": "No tenant context"}), 400
 
+    # Sends the logo image back to the browser, with a 5 minute browser cache.
     def _send(content_type, data):
         resp = Response(data, mimetype=content_type)
         resp.headers["Cache-Control"] = "private, max-age=300"
@@ -4377,6 +4566,8 @@ def get_branding_logo():
         return jsonify({"error": "Logo unavailable"}), 404
 
 
+# DANGEROUS test route: empties the apparel_sales sales table and resets its ids. It has no login check.
+# Only meant for testing. It should be removed or protected before real use.
 @app.route('/truncate-data', methods=['GET'])
 def truncate_table_simple():
     TARGET_SCHEMA = "apparel_sales"
@@ -4411,6 +4602,8 @@ def _table_column_order(form_data):
     ):
         return sorted(col_config.keys(), key=lambda k: col_config[k]["index"])
 
+    # Turns a list of columns (text or Superset objects) into a plain list of names, without duplicates.
+    # Used inside _table_column_order.
     def _names(items):
         if isinstance(items, str):
             return [items] if items else []
@@ -4441,6 +4634,9 @@ def _table_column_order(form_data):
     return order
 
 
+# Returns every chart of one dashboard with the settings the frontend needs to draw it (type, columns, colours, filters, cross-filter scope).
+# It reads the dashboard and each chart from Superset (several charts at once) and records that the user opened this dashboard.
+# Called by the dashboard page (DashboardChartsPage.jsx).
 @app.route("/api/dashboard-charts", methods=["GET"])
 @login_required
 def get_dashboard_charts():
@@ -4487,6 +4683,8 @@ def get_dashboard_charts():
         raw_shared = json_metadata.get("shared_label_colors")
         raw_label  = json_metadata.get("label_colors")
 
+        # Keeps only the valid '#colour' values from Superset's label-colour settings.
+        # Used inside get_dashboard_charts.
         def _clean_label_colors(*sources):
             out = {}
             for raw in sources:
@@ -4500,6 +4698,8 @@ def get_dashboard_charts():
         print(f"DEBUG superset_label_colors = {superset_label_colors}", flush=True)
         print(f"DEBUG color_scheme = {json_metadata.get('color_scheme')}", flush=True)
 
+        # Works out which charts a cross-filter click should affect, using the dashboard layout.
+        # Returns a list of chart ids ([] means cross-filter is off). Used inside get_dashboard_charts.
         def resolve_scope(scope_obj):
             if not scope_obj or not isinstance(scope_obj, dict):
                 return None
@@ -4512,6 +4712,7 @@ def get_dashboard_charts():
                 print("DEBUG resolve_scope: rootPath=[] -> nothing in scope", flush=True)
                 return []
 
+            # Walks down the dashboard layout tree from one node and collects the ids of all charts under it.
             def collect(node_id):
                 found = []
                 node  = position_json.get(node_id)
@@ -4550,6 +4751,7 @@ def get_dashboard_charts():
         # AFTER — fetch several at the same time instead of one at a time
         from concurrent.futures import ThreadPoolExecutor, as_completed
 
+        # Fetches the full details of one chart from Superset. Used so many charts can be fetched at the same time.
         def fetch_chart_detail(chart_id):
             _, detail = superset_get_result(f"/api/v1/chart/{chart_id}", access_token)
             return chart_id, detail or {}
@@ -4590,6 +4792,7 @@ def get_dashboard_charts():
                 or "echarts_timeseries_bar"
             )
 
+            # Converts a series type from Superset into one of 'bar', 'area' or 'line'. Used for mixed (bar + line) charts.
             def _normalize_series_type(t):
                 t = (t or "").lower()
                 if t == "bar":
@@ -4634,6 +4837,7 @@ def get_dashboard_charts():
                 print(f"DEBUG chart {chart_id} groupby raw: {form_data.get('groupby')}", flush=True)
                 print(f"DEBUG chart {chart_id} metrics raw: {form_data.get('metrics', [])[:3]}", flush=True)
 
+            # Gets a column name as plain text from a value that can be a string or a Superset column object.
             def _extract_col_string(raw):
                 if not raw:
                     return ""
@@ -4648,6 +4852,7 @@ def get_dashboard_charts():
                     ).strip()
                 return ""
 
+            # Turns a list of columns (strings or objects) into a plain list of column names.
             def _col_names(lst):
                 if isinstance(lst, str):
                     return [lst] if lst else []
@@ -4818,6 +5023,7 @@ def get_dashboard_charts():
                     "bg", "border", "text", "hover", "active",
                 )
 
+                # Converts a colour setting from Superset (hex, rgb, or a name like 'colorSuccess') into a hex colour. Returns None if not possible.
                 def resolve_color(raw_color):
                     if not raw_color:
                         return None
@@ -5030,7 +5236,9 @@ _VALID_FILTER_OPS = {
 }
 
 
+# Error used by the chart-data routes. It carries a message and an HTTP status code (400, 500, etc.), so the route can answer the frontend properly.
 class ChartQueryError(Exception):
+    # Saves the message and the status code of the error.
     def __init__(self, message, status=500):
         super().__init__(message)
         self.status = status
@@ -5068,6 +5276,8 @@ def new_data_cache_id():
     return uuid.uuid4().hex
 
 
+# Gets the cache id of this login. If an older session has none, a new one is created and saved.
+# Used to build the chart cache key.
 def _session_cache_id():
     # Sessions created before this deploy have no id yet → give them one.
     cid = session.get("data_cache_id")
@@ -5077,6 +5287,8 @@ def _session_cache_id():
     return cid
 
 
+# Builds the Redis key for one chart request: tenant + this login + a fingerprint of the request details.
+# The same chart with the same filters always gets the same key, so the saved answer can be reused.
 def _chart_cache_key(namespace, body):
     tenant = session.get("tenant_schema") or "_"
     normalised = json.dumps(body, sort_keys=True, default=str, separators=(",", ":"))
@@ -5084,6 +5296,8 @@ def _chart_cache_key(namespace, body):
     return f"{CHART_CACHE_PREFIX}{tenant}:{_session_cache_id()}:{digest}"
 
 
+# Deletes all Redis keys that match a pattern, in batches. Returns how many were removed.
+# Used by clear_chart_data_cache and clear_session_chart_cache.
 def _delete_by_pattern(pattern):
     deleted = 0
     pipe = _chart_cache_redis.pipeline(transaction=False)
@@ -5160,6 +5374,8 @@ def _serve_with_chart_cache(namespace, body, compute):
 
 # ── Helpers moved out of get_chart_data() so all three endpoints share them ──
 
+# Cleans one filter sent by the frontend: trims the column name, fixes an unknown operator to IN, and removes empty values.
+# Returns None if the filter is useless. Used when building the chart query.
 def _normalise_filter(f):
     col = str(f.get("col", "")).strip()
     op  = str(f.get("op", "IN")).upper().strip()
@@ -5185,6 +5401,8 @@ def _normalise_filter(f):
     return {"col": col, "op": op, "val": val}
 
 
+# Finds the real column name that matches the name given by the frontend (ignores upper/lower case).
+# Used when applying filters to the chart query.
 def _resolve_col(col, query):
     candidates = set()
     for c in query.get("columns", []):
@@ -5241,7 +5459,10 @@ def _resolve_col(col, query):
     return col
 
 
+# Joins the results of several queries into one table: rows with the same first (label) column are merged side by side.
+# Used by the chart data route for charts that are made of more than one query.
 def _merge_query_results(all_results):
+    # Finds which column is the label column: the first one whose value is not a number.
     def find_dim_col(rows_sample):
         if not rows_sample:
             return None
@@ -5278,6 +5499,32 @@ def _merge_query_results(all_results):
     return list(merged.values()), col_order
 
 
+# Date columns of datasets that mix dated rows with rows that have no date (e.g. the stock lines of
+# mv_location_stock_sales next to its sales days). For these columns the dashboard date range only
+# limits the dated rows; the rows with no date stay in the result.
+KEEP_UNDATED_DATE_COLUMNS = {"sale_date"}
+
+
+def _keep_undated_rows(query, d_from, d_to):
+    """Turn the TEMPORAL_RANGE filter of a KEEP_UNDATED_DATE_COLUMNS column into
+    "(col IS NULL OR (col >= from AND col < to))" so rows without a date are not dropped.
+    The column name comes from the fixed set above and the dates from datetime objects,
+    so nothing client-sent goes into the SQL text."""
+    kept = []
+    for f in query.get("filters", []):
+        col = f.get("col")
+        if f.get("op") == "TEMPORAL_RANGE" and col in KEEP_UNDATED_DATE_COLUMNS:
+            _add_where(
+                query,
+                f"({col} IS NULL OR ({col} >= '{d_from:%Y-%m-%d}' AND {col} < '{d_to:%Y-%m-%d}'))",
+            )
+        else:
+            kept.append(f)
+    query["filters"] = kept
+
+
+# Finds which date column of the chart is used for the date range filter, by looking at the filters and column names.
+# Used when the dashboard date range is applied to a chart.
 def _detect_temporal_col(query):
     DATE_PATTERN = re.compile(
         r'date|time|month|day|year|period|sale_dt|invoice_dt|regd', re.IGNORECASE
@@ -5470,6 +5717,7 @@ def _build_chart_query_context(body):
                         "val": date_range_val,
                     })
             query["applied_time_extras"] = {}
+            _keep_undated_rows(query, d_from, d_to)
 
         print(f"DEBUG: date range applied -> {date_range_val}", flush=True)
         print(
@@ -5486,6 +5734,9 @@ def _build_chart_query_context(body):
 # Same behaviour as your previous version: each chart keeps its own row_limit
 # (10000 only when missing), Superset cache allowed (force=False).
 # ═════════════════════════════════════════════════════════════════════════════
+# Route that returns the data of one chart (used for the dashboard charts).
+# The answer is saved in the Redis chart cache, so asking again for the same chart and filters is fast.
+# Called by the frontend dashboard page.
 @app.route("/api/chart-data", methods=["POST"])
 @login_required
 def get_chart_data():
@@ -5493,6 +5744,8 @@ def get_chart_data():
     return _serve_with_chart_cache("chart-data", body, lambda: _compute_chart_data(body))
 
 
+# Does the real work for /api/chart-data: builds the Superset query, applies row limits, runs it and returns the rows.
+# Called only through the cache wrapper _serve_with_chart_cache.
 def _compute_chart_data(body):
     slice_id = body.get("sliceId")
 
@@ -5659,6 +5912,7 @@ def _sort_rows(rows, sort_col, sort_dir, colnames):
     present = [r for r in rows if r.get(sort_col) is not None]
     missing = [r for r in rows if r.get(sort_col) is None]
 
+    # Turns a value into a number, or None if it is not a number (used for sorting).
     def num(v):
         if isinstance(v, bool):
             return None
@@ -5677,6 +5931,8 @@ def _sort_rows(rows, sort_col, sort_dir, colnames):
     return present + missing
 
 
+# Keeps only the rows where the search text appears in one of the label columns (ignores upper/lower case).
+# Used for the search box of table charts.
 def _search_rows(rows, search, dim_cols):
     term = (search or "").strip()[:SEARCH_MAX_LEN].lower()
     if not term:
@@ -5739,6 +5995,7 @@ def _search_where_clause(query_context, query, search, access_token):
     return "(" + " OR ".join(parts) + ")"
 
 
+# Adds an extra SQL WHERE condition to a query, joining it with AND if one already exists.
 def _add_where(query, clause):
     if not clause:
         return
@@ -5748,6 +6005,8 @@ def _add_where(query, clause):
     extras["where"] = f"({existing}) AND {clause}" if existing else clause
 
 
+# Reads the total row count from a Superset answer. Returns 0 if it cannot find it.
+# Used for the page-wise table data (total rows / number of pages).
 def _extract_rowcount(res):
     data = (res or {}).get("data") or []
     if data and isinstance(data[0], dict):
@@ -5762,6 +6021,7 @@ def _extract_rowcount(res):
     return None
 
 
+# Gets a readable error message out of a failed Superset response.
 def _superset_error_text(resp):
     try:
         j = resp.json()
@@ -5783,6 +6043,7 @@ def _superset_error_text(resp):
 # each. POST with the same fields as a JSON body is still accepted — the
 # frontend falls back to it when the URL would get too long.
 # ═════════════════════════════════════════════════════════════════════════════
+# Reads a list sent in the URL (as JSON text) such as activeFilters. Raises a 400 error if it is not a valid list.
 def _json_list_arg(name):
     raw = request.args.get(name)
     if not raw:
@@ -5796,6 +6057,8 @@ def _json_list_arg(name):
     return value
 
 
+# Reads the chart request in the same shape whether it came as URL parameters (GET) or a JSON body (POST).
+# Used by the page and the export routes.
 def _read_chart_request():
     if request.method == "GET":
         a = request.args
@@ -5822,6 +6085,8 @@ def _read_chart_request():
 #   { success, data: [...rows of this page], colnames, coltypes,
 #     total, totalIsEstimate, page, pageSize, summary: {...} | null }
 # ═════════════════════════════════════════════════════════════════════════════
+# Route that returns ONE PAGE of a table chart's rows (with search and sorting done on the server).
+# The answer is cached in Redis. Called by the frontend when a table has many rows.
 @app.route("/api/chart-data-page", methods=["GET", "POST"])
 @login_required
 def get_chart_data_page():
@@ -5832,6 +6097,8 @@ def get_chart_data_page():
     return _serve_with_chart_cache("chart-data-page", body, lambda: _compute_chart_data_page(body))
 
 
+# Does the real work for /api/chart-data-page: builds the query, applies search, sort, page and page size, then returns the rows and total count.
+# Called only through the cache wrapper.
 def _compute_chart_data_page(body):
     slice_id = body.get("sliceId")
 
@@ -5987,6 +6254,8 @@ _EXPORT_MIMETYPES = {
 }
 
 
+# Route that returns ALL rows of a chart (no paging) so the user can download/export them.
+# Called by the Export button on a chart.
 @app.route("/api/chart-data-export", methods=["GET", "POST"])
 @login_required
 def export_chart_data():
@@ -6039,6 +6308,8 @@ def export_chart_data():
         return jsonify({"error": str(e)}), 500
 
 
+# Returns the dashboard's native filters (dropdowns, date filters) with their options and the preset buttons (day, week, 30d...).
+# Called by the dashboard page to draw the filter bar.
 @app.route("/api/filter-options", methods=["GET"])
 @login_required
 def get_filter_options():
@@ -6057,6 +6328,7 @@ def get_filter_options():
 
         native_filters = json_metadata.get("native_filter_configuration", [])
 
+        # Gets the distinct values (up to 500) of one column of a dataset. Used to fill a filter dropdown.
         def get_distinct_values(dataset_id, column_name):
             payload = {
                 "datasource": {"id": dataset_id, "type": "table"},
@@ -6082,6 +6354,7 @@ def get_filter_options():
             rows = r.json().get("result", [{}])[0].get("data", [])
             return [row[column_name] for row in rows if row.get(column_name)]
 
+        # Same as get_distinct_values but never crashes: returns an empty list on error.
         def safe_distinct_values(target_key):
             dataset_id, column_name = target_key
             try:
@@ -6126,9 +6399,10 @@ def get_filter_options():
                 return None
 
         # Quick date options a dashboard author switches on in the filter's Description
-        # in Superset, e.g. "presets: day, week, 15d, quarter". No tag = Custom only.
-        ALLOWED_PRESETS = ("day", "week", "15d", "quarter")
+        # in Superset, e.g. "presets: 7d, 15d, 30d". No tag = Custom only.
+        ALLOWED_PRESETS = ("day", "week", "7d", "15d", "30d", "quarter")
 
+        # Reads the preset buttons (like 'presets: day, week, 30d') written in a filter's description. Only allowed names are kept.
         def parse_presets(description):
             m = re.search(r"presets\s*:\s*([A-Za-z0-9_,\s]+)", description or "", re.IGNORECASE)
             if not m:
@@ -6212,6 +6486,8 @@ def get_filter_options():
         return jsonify({"error": str(e)}), 500
 
 
+# Tells the frontend whether this user is allowed to upload files (upload_access = 1 in the session).
+# Called to show or hide the Upload button.
 @app.route("/api/upload_access", methods=["GET"])
 @login_required
 def check_user_upload_access():
@@ -6226,6 +6502,8 @@ def check_user_upload_access():
         return jsonify({"success": False, "error": "You do not have upload access."}), 403
 
 
+# Returns the native filter settings of a dashboard as stored in Superset.
+# Called by the dashboard page.
 @app.route("/api/dashboard-filters", methods=["GET"])
 @login_required
 def get_dashboard_filters():
@@ -6258,6 +6536,8 @@ def get_dashboard_filters():
         return jsonify({"error": str(e)}), 500
 
 
+# Returns the layout of a dashboard (which chart sits where and in which tab/row) so the frontend can draw it the same way.
+# Called by the dashboard page.
 @app.route("/api/dashboard-layout", methods=["GET"])
 @login_required
 def get_dashboard_layout():
@@ -6284,6 +6564,7 @@ def get_dashboard_layout():
         return jsonify({"error": str(e)}), 500
 
 
+# DEBUG route: shows the raw dashboard settings from Superset (not cached). Only for developers.
 @app.route("/api/debug-dashboard-meta", methods=["GET"])
 @login_required
 def debug_dashboard_meta():
@@ -6305,6 +6586,7 @@ def debug_dashboard_meta():
     return jsonify(json_metadata), 200
 
 
+# DEBUG route: shows the raw layout of a dashboard. Only for developers.
 @app.route("/api/debug-layout", methods=["GET"])
 @login_required
 def debug_layout():
@@ -6411,6 +6693,8 @@ def debug_layout():
         return jsonify({"error": str(e)}), 500
 
 
+# Clears the Superset cache, the dashboard-definition cache and this tenant's chart cache in Redis.
+# Called by the 'Clear cache' action in the app.
 @app.route('/api/clear-cache', methods=['POST'])
 @login_required
 def clear_cache():
@@ -6461,6 +6745,8 @@ def refresh_dashboard_cache():
         return jsonify({"success": False, "error": str(e)}), 500
 
 
+# Returns, for each chart, which other charts react when it is clicked (cross-filter scope), including the dashboard-wide default.
+# Called by the dashboard page.
 @app.route("/api/dashboard-cross-filter-scope", methods=["GET"])
 @login_required
 def get_cross_filter_scope():
@@ -6492,6 +6778,7 @@ def get_cross_filter_scope():
         chart_configuration    = json_metadata.get("chart_configuration", {})
         global_chart_config    = json_metadata.get("global_chart_configuration", {})
 
+        # Walks down the dashboard layout tree from one node and collects the ids of all charts under it.
         def collect_chart_ids_under(node_id, layout):
             found = []
             node = layout.get(node_id)
@@ -6511,6 +6798,7 @@ def get_cross_filter_scope():
                 found.extend(collect_chart_ids_under(child_id, layout))
             return found
 
+        # Works out which charts a cross-filter affects using the layout ([] means cross-filter is off). Same idea as the one inside get_dashboard_charts.
         def resolve_scope(scope_obj, layout):
             if not scope_obj or not isinstance(scope_obj, dict):
                 return None
