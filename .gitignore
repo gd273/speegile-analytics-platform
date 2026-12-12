@@ -72,3 +72,12 @@ backend/test.py
 # ==========================
 .claude/
 CLAUDE.local.md
+
+# ==========================
+# Local backups, exports and data files
+# ==========================
+db/backups/
+*.zip
+*.xlsx
+*.csv
+*.docx
