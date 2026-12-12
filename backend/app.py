@@ -5356,6 +5356,11 @@ def _serve_with_chart_cache(namespace, body, compute):
         return jsonify(payload), status
 
     raw = json.dumps(payload, separators=(",", ":"), default=str).encode("utf-8")
+    # Never cache an empty result: a blank chart caused by a refresh/deploy in
+    # progress would otherwise stay blank until the cache TTL expires.
+    if key and not payload.get("data"):
+        print(f"DEBUG chart cache SKIP-EMPTY {namespace} slice={body.get('sliceId')} (0 rows, not cached)", flush=True)
+        key = None
     if key:
         try:
             packed = zlib.compress(raw, 6)
