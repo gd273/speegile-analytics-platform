@@ -18,6 +18,7 @@ import {
   X,
   Sun,
   Moon,
+  Eraser,
 } from "lucide-react";
 import { useTheme } from "./ThemeContext";
 import {
@@ -153,6 +154,11 @@ function App() {
   //navbar state
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
+  // admin "Clear cache" button
+  const [isClearingCache, setIsClearingCache] = useState(false);
+  const [cacheNotice, setCacheNotice] = useState(null); // { type: "success" | "error", text }
+  const [dataVersion, setDataVersion] = useState(0); // bumped after clearing so the dashboard re-fetches
+
   // ---------------------------
 
   const navigate = useNavigate();
@@ -192,6 +198,13 @@ function App() {
       checkUploadAccess();
     }
   }, [isAuthenticated]);
+
+  // hide the "cache cleared" notice after a few seconds
+  useEffect(() => {
+    if (!cacheNotice) return undefined;
+    const timer = setTimeout(() => setCacheNotice(null), 6000);
+    return () => clearTimeout(timer);
+  }, [cacheNotice]);
 
   const groupedDashboards = useMemo(() => {
     return dashboards.reduce((acc, dash) => {
@@ -298,6 +311,36 @@ function App() {
     }
   };
 
+  // Admin only: clears every cache (Superset's data cache, dashboard definitions and every tenant's
+  // chart cache), then reloads the open dashboard so it shows fresh data.
+  // The backend checks the Admin role too, so hiding the button is only for convenience.
+  const handleClearCache = async () => {
+    if (isClearingCache) return;
+    const confirmed = window.confirm(
+      "Clear the cache for ALL tenants?\n\nDashboards will load a little slower while the cache refills.",
+    );
+    if (!confirmed) return;
+
+    setIsClearingCache(true);
+    setCacheNotice(null);
+    try {
+      const response = await api.post("/clear-cache");
+      setCacheNotice({ type: "success", text: response.data?.message || "Cache cleared." });
+      setDataVersion((v) => v + 1); // remounts the dashboard so it fetches fresh data
+    } catch (err) {
+      const status = err?.response?.status;
+      setCacheNotice({
+        type: "error",
+        text:
+          status === 403
+            ? "Only an Admin can clear the cache."
+            : err?.response?.data?.error || "Could not clear the cache. Please try again.",
+      });
+    } finally {
+      setIsClearingCache(false);
+    }
+  };
+
   const handleDashboardSelect = (id) => {
     setSelectedDashboardId(id);
     setIsDropdownOpen(false); // Close menu on selection
@@ -323,6 +366,7 @@ function App() {
   }
 
   const isActive = (path) => location.pathname === path;
+  const isAdmin = !!user?.roles?.some((r) => String(r).toLowerCase() === "admin");
 
   return (
     <div className="h-screen bg-[var(--bg-page)] font-sans flex flex-col overflow-hidden">
@@ -479,6 +523,23 @@ function App() {
               {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               {theme === "dark" ? "Light" : "Dark"}
             </button>
+            {/* Clear cache - Admin only */}
+            {isAdmin && (
+              <button
+                onClick={handleClearCache}
+                disabled={isClearingCache}
+                title="Clear all cached data (Admin only)"
+                aria-label="Clear cache"
+                className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-white/10 transition disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isClearingCache ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Eraser className="w-4 h-4" />
+                )}
+                {isClearingCache ? "Clearing..." : "Clear cache"}
+              </button>
+            )}
             <p className="text-sm text-gray-700 dark:text-slate-300 m-0">
               Signed in as:{" "}
               <span className="font-medium">{user.name || user.username}</span>
@@ -646,6 +707,27 @@ function App() {
             )}
           </div>
 
+          {/* Clear cache - Admin only */}
+          {isAdmin && (
+            <div className="px-4 py-3 border-t border-gray-100 dark:border-white/10 flex-shrink-0">
+              <button
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  handleClearCache();
+                }}
+                disabled={isClearingCache}
+                className="flex items-center gap-3 px-3 py-2 rounded-lg text-gray-600 hover:bg-gray-50 dark:text-slate-300 dark:hover:bg-white/5 transition text-sm font-medium w-full disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isClearingCache ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Eraser className="w-4 h-4" />
+                )}
+                {isClearingCache ? "Clearing..." : "Clear cache"}
+              </button>
+            </div>
+          )}
+
           {/* Logout — fixed at bottom */}
           <div className="px-4 py-4 border-t border-gray-100 dark:border-white/10 flex-shrink-0">
             <button
@@ -660,6 +742,20 @@ function App() {
         </div>
       </nav>
 
+      {/* Result of the admin "Clear cache" button */}
+      {cacheNotice && (
+        <div
+          role="status"
+          className={`px-4 py-2 text-sm text-center ${
+            cacheNotice.type === "success"
+              ? "bg-green-50 text-green-700 dark:bg-green-500/10 dark:text-green-300"
+              : "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300"
+          }`}
+        >
+          {cacheNotice.text}
+        </div>
+      )}
+
       {/* Main Content */}
       <main className="flex-1 overflow-y-auto p-2 bg-[var(--bg-page)]">
         <Routes>
@@ -668,6 +764,7 @@ function App() {
             path="/dashboards"
             element={
               <DashboardView
+                key={dataVersion}
                 dashboards={dashboards}
                 selectedId={selectedDashboardId}
               />

@@ -3099,6 +3099,22 @@ def login_required(f):
     return decorated_function
 
 
+# Decorator for routes only an Admin may use: 401 if not logged in, 403 if the user's role is not 'Admin'.
+# The role comes from public.users.role (saved in the session at login); compared case-insensitively,
+# the same rule filter_dashboards_by_user_roles uses.
+def admin_required(f):
+    from functools import wraps
+    # The wrapper that does the actual login + admin check for admin_required.
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if 'user' not in session:
+            return jsonify({"error": "Authentication required"}), 401
+        if str(session.get('role') or '').strip().lower() != 'admin':
+            return jsonify({"error": "Admin access required"}), 403
+        return f(*args, **kwargs)
+    return decorated_function
+
+
 # ---------------------------------------------------------
 # USER ACTIVITY TRACKING
 # public.user_login_sessions (one row per login) + public.user_dashboard_views (dashboards
@@ -6209,6 +6225,13 @@ def _compute_chart_data_page(body):
         colnames = page_res.get("colnames") or (list(rows[0].keys()) if rows else [])
         coltypes = page_res.get("coltypes", []) or []
 
+        if not rows and page == 0 and not search:
+            # Diagnostics: show exactly what Superset ran when a chart comes back empty.
+            print(f"DEBUG page chart {slice_id}: EMPTY -> SQL: {str(page_res.get('query') or '')[:2000]}", flush=True)
+            print(f"DEBUG page chart {slice_id}: EMPTY -> filters={main.get('filters')} "
+                  f"adhoc={main.get('adhoc_filters')} extras={main.get('extras')} "
+                  f"time_range={main.get('time_range')} columns={main.get('columns')}", flush=True)
+
         total = _extract_rowcount(count_res)
         total_is_estimate = False
         if total is None:
@@ -6698,24 +6721,23 @@ def debug_layout():
         return jsonify({"error": str(e)}), 500
 
 
-# Clears the Superset cache, the dashboard-definition cache and this tenant's chart cache in Redis.
-# Called by the 'Clear cache' action in the app.
+# Clears ALL cached data in Redis: Superset's own data cache, the dashboard-definition cache and the
+# chart cache of every tenant. Admin only (role 'Admin'). The next dashboard loads are slower while the
+# caches refill, because every tenant starts from an empty cache.
+# Called by the 'Clear cache' button in the app (shown to admins only).
 @app.route('/api/clear-cache', methods=['POST'])
-@login_required
+@admin_required
 def clear_cache():
     try:
         r       = redis.from_url(os.getenv("REDIS_URL"))
         deleted = 0
 
-        for key in r.scan_iter("superset*"):
-            r.delete(key)
-            deleted += 1
+        deleted += clear_superset_data_cache(r)        # Superset's own cache (shared by all tenants)
+        deleted += clear_superset_meta_cache()         # dashboard / chart definitions
+        deleted += clear_chart_data_cache()            # chart data cache of every tenant
 
-        deleted += clear_superset_meta_cache()
-        deleted += clear_chart_data_cache(session.get("tenant_schema"))
-
-        print(f"DEBUG: Superset cache cleared. {deleted} keys deleted.",
-              flush=True)
+        print(f"DEBUG: cache cleared by admin '{session.get('user')}'. "
+              f"{deleted} keys deleted.", flush=True)
 
         return jsonify({
             "success": True,
