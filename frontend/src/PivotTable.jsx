@@ -526,6 +526,21 @@ function buildPivot(rows, groupbyRows, groupbyColumns, metricKeys, columnOrder) 
   return { rowDims, colDims, colCombos, metrics, rowMap, allRows };
 }
 
+// ── Sort arrows (shared by flat table and pivot headers) ─────────
+function SortArrows({ active, dir }) {
+  return (
+    <span style={{ display: "inline-flex", flexDirection: "column", lineHeight: 0, marginLeft: 1 }}>
+      <span style={{ fontSize: 8, lineHeight: "8px",
+                     color: active && dir === "asc" ? "#1FA8C9" : "var(--pv-faint)" }}>▲</span>
+      <span style={{ fontSize: 8, lineHeight: "8px",
+                     color: active && dir === "desc" ? "#1FA8C9" : "var(--pv-faint)" }}>▼</span>
+    </span>
+  );
+}
+
+// Natural text compare: "9" < "10", "26-003" < "26-010"
+const NATURAL_CMP = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
 // ── Pager — compact, works for 10 pages or 1,000 ─────────────────
 function Pager({ total, page, pageSize, setPage, loading, isEstimate }) {
   const [jump, setJump] = useState("");
@@ -671,10 +686,55 @@ function ProperPivotTable({ pivot, height, conditionalFormatting, showCellBars, 
     [pivot, search]
   );
 
-  useEffect(() => { setPage(0); }, [pivot, search]);
+  // Header-click sort: { kind: 'dim'|'metric', key, dir } or null (original order)
+  const [sort, setSort] = useState(null);
+  useEffect(() => { setSort(null); }, [pivot]);
 
-  const total    = filteredRows.length;
-  const pageRows = filteredRows.slice(page * CLIENT_ROWS_PER_PAGE, (page + 1) * CLIENT_ROWS_PER_PAGE);
+  const toggleSort = (kind, key) => {
+    setSort(prev => {
+      if (!prev || prev.kind !== kind || prev.key !== key) return { kind, key, dir: "asc" };
+      if (prev.dir === "asc") return { kind, key, dir: "desc" };
+      return null;
+    });
+  };
+  const sortDirFor = (kind, key) =>
+    sort && sort.kind === kind && sort.key === key ? sort.dir : null;
+
+  const sortedRows = useMemo(() => {
+    if (!sort) return filteredRows;
+    const mult = sort.dir === "asc" ? 1 : -1;
+    const rows = [...filteredRows];
+    if (sort.kind === "dim") {
+      rows.sort((a, b) => mult * NATURAL_CMP.compare(String(a.dimValues[sort.key] ?? ""),
+                                                     String(b.dimValues[sort.key] ?? "")));
+    } else {
+      const num = (e) => {
+        const raw = e.metricMap[sort.key];
+        if (raw === null || raw === undefined || raw === "") return null;
+        const n = Number(raw);
+        return isNaN(n) ? null : n;
+      };
+      rows.sort((a, b) => {
+        const av = num(a), bv = num(b);
+        if (av === null && bv === null) return 0;
+        if (av === null) return 1;          // empty cells always last
+        if (bv === null) return -1;
+        return mult * (av - bv);
+      });
+    }
+    return rows;
+  }, [filteredRows, sort]);
+
+  useEffect(() => { setPage(0); }, [pivot, search, sort]);
+
+  const total    = sortedRows.length;
+  const pageRows = sortedRows.slice(page * CLIENT_ROWS_PER_PAGE, (page + 1) * CLIENT_ROWS_PER_PAGE);
+
+  const sortableTh = (kind, key) => ({
+    onClick: () => toggleSort(kind, key),
+    title: "Click to sort",
+  });
+  const thSortStyle = { cursor: "pointer", userSelect: "none" };
 
   const rowHeight  = 28;
   const LABEL_ROWS = pivot.colDims.length;
@@ -690,7 +750,7 @@ function ProperPivotTable({ pivot, height, conditionalFormatting, showCellBars, 
         )
       ),
     ];
-    const rows2d = filteredRows.map(entry => [
+    const rows2d = sortedRows.map(entry => [
       ...entry.dimValues,
       ...pivot.colCombos.flatMap(combo =>
         pivot.metrics.map(mk => exportCellValue(entry.metricMap[combo.join("||") + "||" + mk], mk))
@@ -731,8 +791,12 @@ function ProperPivotTable({ pivot, height, conditionalFormatting, showCellBars, 
             {pivot.colDims.length >= 2 && topGroups && (
               <tr>
                 {pivot.rowDims.map((dim, i) => (
-                  <th key={`rh-${i}`} style={{ ...S.thDim, top: `${rowHeight}px` }} rowSpan={LABEL_ROWS}>
-                    {dim}
+                  <th key={`rh-${i}`} style={{ ...S.thDim, ...thSortStyle, top: `${rowHeight}px` }} rowSpan={LABEL_ROWS}
+                      {...sortableTh("dim", i)}>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                      {dim}
+                      <SortArrows active={sortDirFor("dim", i) !== null} dir={sortDirFor("dim", i)} />
+                    </span>
                   </th>
                 ))}
                 {topGroups.map(([val, span], gi) => (
@@ -750,15 +814,24 @@ function ProperPivotTable({ pivot, height, conditionalFormatting, showCellBars, 
               Array.from({ length: pivot.colDims.length - 1 }, (_, dimIdx) => (
                 <tr key={`sub-${dimIdx}`}>
                   {pivot.colCombos.flatMap((combo) =>
-                    pivot.metrics.map((mk) => (
-                      <th key={combo.join("||") + mk}
-                          style={{ ...S.thSub, top: `${(dimIdx + 2) * rowHeight}px` }}>
-                        {fmtHeaderVal(combo[dimIdx + 1])}
-                        {pivot.metrics.length > 1 && (
-                          <div style={{ fontSize: 9, color: "var(--chip-sub)", fontWeight: 400 }}>{mk}</div>
-                        )}
-                      </th>
-                    ))
+                    pivot.metrics.map((mk) => {
+                      const isLeaf  = dimIdx === pivot.colDims.length - 2;   // only the lowest header row sorts
+                      const cellKey = combo.join("||") + "||" + mk;
+                      const dir     = isLeaf ? sortDirFor("metric", cellKey) : null;
+                      return (
+                        <th key={combo.join("||") + mk}
+                            style={{ ...S.thSub, top: `${(dimIdx + 2) * rowHeight}px`, ...(isLeaf ? thSortStyle : null) }}
+                            {...(isLeaf ? sortableTh("metric", cellKey) : null)}>
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                            {fmtHeaderVal(combo[dimIdx + 1])}
+                            {isLeaf && <SortArrows active={dir !== null} dir={dir} />}
+                          </span>
+                          {pivot.metrics.length > 1 && (
+                            <div style={{ fontSize: 9, color: "var(--chip-sub)", fontWeight: 400 }}>{mk}</div>
+                          )}
+                        </th>
+                      );
+                    })
                   )}
                 </tr>
               ))}
@@ -767,17 +840,31 @@ function ProperPivotTable({ pivot, height, conditionalFormatting, showCellBars, 
             {pivot.colDims.length === 1 && (
               <tr>
                 {pivot.rowDims.map((dim, i) => (
-                  <th key={`rh-${i}`} style={S.thBase}>{dim}</th>
+                  <th key={`rh-${i}`} style={{ ...S.thBase, ...thSortStyle }} {...sortableTh("dim", i)}>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                      {dim}
+                      <SortArrows active={sortDirFor("dim", i) !== null} dir={sortDirFor("dim", i)} />
+                    </span>
+                  </th>
                 ))}
                 {pivot.colCombos.flatMap((combo) =>
-                  pivot.metrics.map((mk) => (
-                    <th key={combo.join("||") + mk} style={{ ...S.thBase, textAlign: "center" }}>
-                      {fmtHeaderVal(combo[0])}
-                      {pivot.metrics.length > 1 && (
-                        <div style={{ fontSize: 9, color: "var(--pv-sub-text)" }}>{mk}</div>
-                      )}
-                    </th>
-                  ))
+                  pivot.metrics.map((mk) => {
+                    const cellKey = combo.join("||") + "||" + mk;
+                    const dir     = sortDirFor("metric", cellKey);
+                    return (
+                      <th key={combo.join("||") + mk}
+                          style={{ ...S.thBase, ...thSortStyle, textAlign: "center" }}
+                          {...sortableTh("metric", cellKey)}>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                          {fmtHeaderVal(combo[0])}
+                          <SortArrows active={dir !== null} dir={dir} />
+                        </span>
+                        {pivot.metrics.length > 1 && (
+                          <div style={{ fontSize: 9, color: "var(--pv-sub-text)" }}>{mk}</div>
+                        )}
+                      </th>
+                    );
+                  })
                 )}
               </tr>
             )}
@@ -1148,14 +1235,7 @@ function FlatTable({
                         style={{ ...S.thBase, cursor: sortable ? "pointer" : "default", userSelect: "none" }}>
                       <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                         {col}
-                        {sortable && (
-                          <span style={{ display: "inline-flex", flexDirection: "column", lineHeight: 0, marginLeft: 1 }}>
-                            <span style={{ fontSize: 8, lineHeight: "8px",
-                                           color: active && sortDir === "asc" ? "#1FA8C9" : "var(--pv-faint)" }}>▲</span>
-                            <span style={{ fontSize: 8, lineHeight: "8px",
-                                           color: active && sortDir === "desc" ? "#1FA8C9" : "var(--pv-faint)" }}>▼</span>
-                          </span>
-                        )}
+                        {sortable && <SortArrows active={active} dir={sortDir} />}
                       </span>
                     </th>
                   );
